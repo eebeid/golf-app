@@ -212,7 +212,8 @@ export async function fetchCourseHistoryAndFacts({
     yearBuilt = null,
     par = 72,
     tees = [],
-    golfcoreData = null
+    golfcoreData = null,
+    website = null
 }) {
     const interestingFacts = [];
 
@@ -262,10 +263,27 @@ export async function fetchCourseHistoryAndFacts({
 
     if (name) {
         try {
-            const searchQueries = [
-                `${name} golf`,
-                name.replace(/\b(GL|GC|CC)\b/g, '').trim() + ' golf'
-            ];
+            const expandedName = name
+                .replace(/\bCC\b/g, 'Country Club')
+                .replace(/\bGC\b/g, 'Golf Club')
+                .replace(/\bGL\b/g, 'Golf Links')
+                .trim();
+
+            const locationHint = [golfcoreData?.city, golfcoreData?.region].filter(Boolean).join(' ');
+            const searchQueries = Array.from(new Set([
+                locationHint ? `${expandedName} ${locationHint}` : `${expandedName} golf`,
+                `${expandedName} golf`,
+                `${name} golf`
+            ]));
+
+            const nameTokens = expandedName
+                .toLowerCase()
+                .replace(/[^a-z0-9\s]/g, ' ')
+                .split(/\s+/)
+                .filter(w => w.length > 2 && !['golf', 'club', 'course', 'links', 'country', 'resort', 'the'].includes(w));
+
+            const expectedCity = (golfcoreData?.city || '').toLowerCase();
+            const expectedRegion = (golfcoreData?.region || '').toLowerCase();
 
             let matchedPage = null;
             for (const sq of searchQueries) {
@@ -278,18 +296,29 @@ export async function fetchCourseHistoryAndFacts({
                 const sData = await sRes.json();
                 const hits = sData?.query?.search || [];
 
-                const nameTokens = name
-                    .toLowerCase()
-                    .replace(/[^a-z0-9\s]/g, ' ')
-                    .split(/\s+/)
-                    .filter(w => w.length > 2 && !['golf', 'club', 'course', 'links', 'country', 'resort', 'the'].includes(w));
-
                 matchedPage = hits.find(h => {
                     const titleLower = h.title.toLowerCase();
-                    const snippetLower = (h.snippet || '').toLowerCase();
+                    const snippetLower = (h.snippet || '').replace(/<[^>]+>/g, ' ').toLowerCase();
+                    const combined = `${titleLower} ${snippetLower}`;
                     const isGolf = titleLower.includes('golf') || snippetLower.includes('golf') || snippetLower.includes('par ') || snippetLower.includes('holes');
-                    const matchesName = nameTokens.length === 0 || nameTokens.some(tok => titleLower.includes(tok));
-                    return isGolf && matchesName;
+                    if (!isGolf) return false;
+
+                    // Require ALL distinctive name tokens to match the title (prevents "Duck" matching "Duck Creek")
+                    if (nameTokens.length > 0) {
+                        const allInTitle = nameTokens.every(tok => titleLower.includes(tok));
+                        if (!allInTitle) return false;
+                    }
+
+                    // If we know the region/city, reject obvious wrong-state matches in snippet
+                    if (expectedRegion && !combined.includes(expectedRegion) && expectedCity && !combined.includes(expectedCity)) {
+                        // Allow only if the title is a near-exact match and snippet doesn't name another US state
+                        const otherStateMatch = snippetLower.match(/\b(iowa|texas|california|florida|ohio|michigan|new york|virginia|georgia|arizona|nevada|oregon|washington|colorado|illinois|indiana|wisconsin|minnesota|missouri|tennessee|alabama|kentucky|louisiana|maryland|massachusetts|new jersey|pennsylvania|south carolina)\b/i);
+                        if (otherStateMatch && otherStateMatch[1].toLowerCase() !== expectedRegion) {
+                            return false;
+                        }
+                    }
+
+                    return true;
                 });
 
                 if (matchedPage) break;
@@ -305,46 +334,55 @@ export async function fetchCourseHistoryAndFacts({
                 );
                 if (summaryRes.ok) {
                     const sumJson = await summaryRes.json();
-                    if (sumJson?.extract) {
-                        summary = sumJson.extract.trim();
+                    const extract = (sumJson?.extract || '').trim();
+                    const extractLower = extract.toLowerCase();
+
+                    // Double-check location against the full Wikipedia summary before accepting
+                    const wrongLocation = expectedRegion &&
+                        !extractLower.includes(expectedRegion) &&
+                        (!expectedCity || !extractLower.includes(expectedCity));
+
+                    if (extract && !wrongLocation) {
+                        summary = extract;
                         wikipediaTitle = sumJson.title || matchedPage.title;
                         wikipediaUrl = sumJson.content_urls?.desktop?.page || `https://en.wikipedia.org/wiki/${encodeURIComponent(matchedPage.title.replace(/\s+/g, '_'))}`;
                     }
                 }
 
                 // Try fetching full plain-text extract to grab a dedicated History or Design snippet
-                const extractUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=true&titles=${encodeURIComponent(matchedPage.title)}&format=json&origin=*`;
-                const extRes = await fetch(extractUrl, {
-                    headers: { 'User-Agent': 'PinPlaced/1.0 (https://pinplaced.com)' },
-                    cache: 'no-store'
-                });
-                if (extRes.ok) {
-                    const extJson = await extRes.json();
-                    const pages = extJson?.query?.pages || {};
-                    const firstPage = Object.values(pages)[0];
-                    const fullText = firstPage?.extract || '';
-                    const histMatch = fullText.match(/==\s*(History|Design|Background|Course)\s*==\s*([\s\S]{80,900}?)(?=\n==|$)/i);
-                    if (histMatch && histMatch[2]) {
-                        const cleaned = histMatch[2]
-                            .replace(/\n+/g, ' ')
-                            .replace(/\s+/g, ' ')
-                            .trim();
-                        if (cleaned && cleaned !== summary) {
-                            // Trim to clean sentence boundary around 600 chars
-                            const clipped = cleaned.length > 650
-                                ? cleaned.slice(0, 650).replace(/[^.!?]*$/, '').trim()
-                                : cleaned;
-                            historySection = clipped || cleaned.slice(0, 650);
+                if (wikipediaTitle) {
+                    const extractUrl = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=true&titles=${encodeURIComponent(matchedPage.title)}&format=json&origin=*`;
+                    const extRes = await fetch(extractUrl, {
+                        headers: { 'User-Agent': 'PinPlaced/1.0 (https://pinplaced.com)' },
+                        cache: 'no-store'
+                    });
+                    if (extRes.ok) {
+                        const extJson = await extRes.json();
+                        const pages = extJson?.query?.pages || {};
+                        const firstPage = Object.values(pages)[0];
+                        const fullText = firstPage?.extract || '';
+                        const histMatch = fullText.match(/==\s*(History|Design|Background|Course)\s*==\s*([\s\S]{80,900}?)(?=\n==|$)/i);
+                        if (histMatch && histMatch[2]) {
+                            const cleaned = histMatch[2]
+                                .replace(/\n+/g, ' ')
+                                .replace(/\s+/g, ' ')
+                                .trim();
+                            if (cleaned && cleaned !== summary) {
+                                const clipped = cleaned.length > 650
+                                    ? cleaned.slice(0, 650).replace(/[^.!?]*$/, '').trim()
+                                    : cleaned;
+                                historySection = clipped || cleaned.slice(0, 650);
+                            }
                         }
-                    }
 
-                    // Extract notable tournament/championship mentions
-                    const champMatches = fullText.match(/(hosted|site of|home of|venue for)[^.]{10,140}\./gi);
-                    if (champMatches && champMatches.length > 0) {
-                        const fact = champMatches[0].trim();
-                        const capitalized = fact.charAt(0).toUpperCase() + fact.slice(1);
-                        if (!interestingFacts.includes(capitalized)) {
-                            interestingFacts.push(capitalized);
+                        // Extract notable tournament/championship mentions
+                        const champMatches = fullText.match(/(hosted|site of|home of|venue for)[^.]{10,140}\./gi);
+                        if (champMatches && champMatches.length > 0) {
+                            const fact = champMatches[0].trim();
+                            const capitalized = fact.charAt(0).toUpperCase() + fact.slice(1);
+                            if (!interestingFacts.includes(capitalized)) {
+                                interestingFacts.push(capitalized);
+                            }
                         }
                     }
                 }
@@ -354,14 +392,52 @@ export async function fetchCourseHistoryAndFacts({
         }
     }
 
+    // If no Wikipedia article exists for this course, try official club website meta description
+    let officialSiteDescription = '';
+    if (!summary && website) {
+        try {
+            const siteUrl = website.startsWith('http') ? website : `https://${website}`;
+            const siteRes = await fetch(siteUrl, {
+                headers: { 'User-Agent': 'PinPlaced/1.0 (https://pinplaced.com)' },
+                signal: AbortSignal.timeout(3500),
+                cache: 'no-store'
+            });
+            if (siteRes.ok) {
+                const html = await siteRes.text();
+                const metaMatch =
+                    html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']{40,500})["']/i) ||
+                    html.match(/<meta[^>]+content=["']([^"']{40,500})["'][^>]+name=["']description["']/i) ||
+                    html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']{40,500})["']/i) ||
+                    html.match(/<meta[^>]+content=["']([^"']{40,500})["'][^>]+property=["']og:description["']/i);
+                if (metaMatch && metaMatch[1]) {
+                    officialSiteDescription = metaMatch[1]
+                        .replace(/&amp;/g, '&')
+                        .replace(/&quot;/g, '"')
+                        .replace(/&#39;|&apos;/g, "'")
+                        .replace(/&ndash;/g, '–')
+                        .replace(/&mdash;/g, '—')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                }
+            }
+        } catch {
+            // Ignore timeout/blocked official site requests
+        }
+    }
+
     if (!summary) {
+        const holeCount = golfcoreData?.holeCount || 18;
+        const article = (holeCount === 8 || holeCount === 18) ? 'an' : 'a';
         const locationPart = golfcoreData?.city && golfcoreData?.region
             ? `located in ${golfcoreData.city}, ${golfcoreData.region}`
             : (address ? `located at ${address}` : '');
         const designPart = architect && yearBuilt
             ? `Designed by ${architect} in ${yearBuilt}, this`
             : (architect ? `Designed by ${architect}, this` : 'This');
-        summary = `${name} is a ${golfcoreData?.holeCount || 18}-hole, par-${par} golf course${locationPart ? ` ${locationPart}` : ''}. ${designPart} layout offers ${Array.isArray(tees) && tees.length > 0 ? `${tees.length} tee options` : 'a classic test of golf'}.`;
+        summary = `${name} is ${article} ${holeCount}-hole, par-${par} golf course${locationPart ? ` ${locationPart}` : ''}. ${designPart} layout offers ${Array.isArray(tees) && tees.length > 0 ? `${tees.length} tee options` : 'a classic test of golf'}.`;
+        if (officialSiteDescription && !officialSiteDescription.toLowerCase().includes('cloudflare')) {
+            summary = `${summary} ${officialSiteDescription}`;
+        }
     }
 
     return {

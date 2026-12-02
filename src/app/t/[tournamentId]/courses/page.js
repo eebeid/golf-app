@@ -81,7 +81,8 @@ export default async function CoursesPage({ params }) {
                     yearBuilt: nextYearBuilt,
                     par: course.par || mapped?.par || 72,
                     tees: nextTees,
-                    golfcoreData: nextGolfcoreData
+                    golfcoreData: nextGolfcoreData,
+                    website: course.website || mapped?.website || null
                 });
 
                 const nextDescription = (course.description && course.description.trim())

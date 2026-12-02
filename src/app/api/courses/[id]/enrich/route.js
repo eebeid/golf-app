@@ -73,7 +73,8 @@ export async function POST(request, { params }) {
             yearBuilt: nextYearBuilt,
             par: nextPar,
             tees: nextTees,
-            golfcoreData: nextGolfcoreData
+            golfcoreData: nextGolfcoreData,
+            website: mapped?.website || course.website || null
         });
 
         const nextDescription = (overwriteDescription || !course.description || !course.description.trim())
