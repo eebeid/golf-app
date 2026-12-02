@@ -20,11 +20,11 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
     const [newCourseAddress, setNewCourseAddress] = useState('');
     const [newCourseLat, setNewCourseLat] = useState(null);
     const [newCourseLng, setNewCourseLng] = useState(null);
-    const [searchProvider, setSearchProvider] = useState('golfcore'); // 'golfcore' | 'google'
-    const [golfcoreSearch, setGolfcoreSearch] = useState('');
-    const [golfcoreResults, setGolfcoreResults] = useState([]);
-    const [searchingGolfcore, setSearchingGolfcore] = useState(false);
-    const [pendingGolfcoreData, setPendingGolfcoreData] = useState(null);
+    const [searchProvider, setSearchProvider] = useState('opengolf'); // 'opengolf' | 'google'
+    const [opengolfSearch, setOpengolfSearch] = useState('');
+    const [opengolfResults, setOpengolfResults] = useState([]);
+    const [searchingOpengolf, setSearchingOpengolf] = useState(false);
+    const [pendingOpengolfData, setPendingOpengolfData] = useState(null);
     const [enrichingCourse, setEnrichingCourse] = useState(false);
     const [enrichMessage, setEnrichMessage] = useState('');
 
@@ -325,57 +325,57 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
 
     useEffect(() => {
         const delayDebounceFn = setTimeout(async () => {
-            if (golfcoreSearch.trim().length < 2) {
-                setGolfcoreResults([]);
+            if (opengolfSearch.trim().length < 2) {
+                setOpengolfResults([]);
                 return;
             }
-            setSearchingGolfcore(true);
+            setSearchingOpengolf(true);
             try {
-                const res = await fetch(`/api/golfcore/courses?q=${encodeURIComponent(golfcoreSearch.trim())}&limit=10`);
+                const res = await fetch(`/api/opengolf/courses?q=${encodeURIComponent(opengolfSearch.trim())}&limit=10`);
                 const data = await res.json();
                 if (res.ok && Array.isArray(data.courses)) {
-                    setGolfcoreResults(data.courses);
+                    setOpengolfResults(data.courses);
                 } else {
-                    setGolfcoreResults([]);
+                    setOpengolfResults([]);
                 }
             } catch (e) {
-                console.error('GolfCore search error:', e);
-                setGolfcoreResults([]);
+                console.error('OpenGolfAPI search error:', e);
+                setOpengolfResults([]);
             } finally {
-                setSearchingGolfcore(false);
+                setSearchingOpengolf(false);
             }
         }, 400);
         return () => clearTimeout(delayDebounceFn);
-    }, [golfcoreSearch]);
+    }, [opengolfSearch]);
 
-    const handleSelectGolfcoreCourse = async (slug) => {
-        setSearchingGolfcore(true);
+    const handleSelectOpengolfCourse = async (id) => {
+        setSearchingOpengolf(true);
         try {
-            const res = await fetch(`/api/golfcore/courses?slug=${encodeURIComponent(slug)}&includeHistory=true`);
+            const res = await fetch(`/api/opengolf/courses?id=${encodeURIComponent(id)}&includeHistory=true`);
             const data = await res.json();
             if (res.ok && data.course) {
-                const gc = data.course;
-                setNewCourseName(gc.name || '');
-                setNewCourseAddress(gc.address || '');
-                setNewCoursePar(gc.par || 72);
-                setNewCourseHolesCount(gc.holes?.length || gc.golfcoreData?.holeCount || 18);
-                setNewCourseLat(gc.lat ?? null);
-                setNewCourseLng(gc.lng ?? null);
-                setPendingGolfcoreData({
-                    ...gc,
+                const og = data.course;
+                setNewCourseName(og.name || '');
+                setNewCourseAddress(og.address || '');
+                setNewCoursePar(og.par || 72);
+                setNewCourseHolesCount(og.holes?.length || og.golfcoreData?.holeCount || 18);
+                setNewCourseLat(og.lat ?? null);
+                setNewCourseLng(og.lng ?? null);
+                setPendingOpengolfData({
+                    ...og,
                     historyData: data.historyData || null,
                     description: data.historyData?.summary || ''
                 });
-                setGolfcoreResults([]);
-                setGolfcoreSearch('');
+                setOpengolfResults([]);
+                setOpengolfSearch('');
             } else {
-                alert('Failed to fetch GolfCore course details: ' + (data.error || 'Unknown error'));
+                alert('Failed to fetch OpenGolfAPI course details: ' + (data.error || 'Unknown error'));
             }
         } catch (e) {
             console.error(e);
-            alert('Error fetching GolfCore course details');
+            alert('Error fetching OpenGolfAPI course details');
         } finally {
-            setSearchingGolfcore(false);
+            setSearchingOpengolf(false);
         }
     };
 
@@ -393,7 +393,7 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
             if (res.ok && data.course) {
                 setCourses(courses.map(c => (c.id === selectedCourseId ? data.course : c)));
                 const parts = [];
-                if (data.golfcoreMatched) parts.push('GolfCore metadata');
+                if (data.opengolfMatched) parts.push('OpenGolfAPI metadata');
                 if (data.teesSynced) parts.push('tees & holes');
                 if (data.wikipediaMatched) parts.push('Wikipedia history');
                 setEnrichMessage(
@@ -445,9 +445,9 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
         setAddingCourse(true);
         setAddCourseStep('saving');
         try {
-            const coursePayload = pendingGolfcoreData
+            const coursePayload = pendingOpengolfData
                 ? {
-                    ...pendingGolfcoreData,
+                    ...pendingOpengolfData,
                     name: courseName,
                     par: parseInt(newCoursePar),
                     address: newCourseAddress,
@@ -484,8 +484,8 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                 ? addedData[addedData.length - 1]?.id
                 : addedData?.id;
 
-            // If added manually or via Google Places, auto-enrich from GolfCore + Wikipedia
-            if (newCourseId && !pendingGolfcoreData) {
+            // If added manually or via Google Places, auto-enrich from OpenGolfAPI + Wikipedia
+            if (newCourseId && !pendingOpengolfData) {
                 try {
                     await fetch(`/api/courses/${newCourseId}/enrich`, {
                         method: 'POST',
@@ -501,7 +501,7 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
             setNewCourseAddress('');
             setNewCourseLat(null);
             setNewCourseLng(null);
-            setPendingGolfcoreData(null);
+            setPendingOpengolfData(null);
             setNewCoursePar(72);
             setNewCourseHolesCount(18);
             await fetchCourses();
@@ -552,24 +552,24 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                 <div style={{ marginBottom: '1.5rem', padding: '1rem', background: 'rgba(212, 175, 55, 0.05)', borderRadius: 'var(--radius)', border: '1px solid rgba(212, 175, 55, 0.2)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
                         <h4 style={{ color: 'var(--accent)', margin: 0 }}>
-                            {searchProvider === 'golfcore' ? '⛳ Search via GolfCore' : '🔍 Search via Google Places'}
+                            {searchProvider === 'opengolf' ? '⛳ Search via OpenGolfAPI' : '🔍 Search via Google Places'}
                         </h4>
                         <div style={{ display: 'flex', gap: '0.4rem' }}>
                             <button
                                 type="button"
-                                onClick={() => setSearchProvider('golfcore')}
+                                onClick={() => setSearchProvider('opengolf')}
                                 style={{
                                     padding: '4px 10px',
                                     fontSize: '0.8rem',
                                     borderRadius: '4px',
                                     cursor: 'pointer',
-                                    border: `1px solid ${searchProvider === 'golfcore' ? 'var(--accent)' : 'var(--glass-border)'}`,
-                                    background: searchProvider === 'golfcore' ? 'var(--accent)' : 'transparent',
-                                    color: searchProvider === 'golfcore' ? '#000' : 'var(--text-muted)',
-                                    fontWeight: searchProvider === 'golfcore' ? 'bold' : 'normal'
+                                    border: `1px solid ${searchProvider === 'opengolf' ? 'var(--accent)' : 'var(--glass-border)'}`,
+                                    background: searchProvider === 'opengolf' ? 'var(--accent)' : 'transparent',
+                                    color: searchProvider === 'opengolf' ? '#000' : 'var(--text-muted)',
+                                    fontWeight: searchProvider === 'opengolf' ? 'bold' : 'normal'
                                 }}
                             >
-                                GolfCore (Tees &amp; History)
+                                OpenGolfAPI (Tees &amp; History)
                             </button>
                             <button
                                 type="button"
@@ -590,34 +590,34 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                         </div>
                     </div>
 
-                    {searchProvider === 'golfcore' ? (
+                    {searchProvider === 'opengolf' ? (
                         <>
                             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-                                Search the GolfCore course database to auto-fill scorecard tees, hole pars/stroke indexes, architect, year built, and course history.
+                                Search the open US course database (16,800+ courses) to auto-fill scorecard tees, hole pars/stroke indexes, architect, year built, insights, and course history.
                             </p>
                             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
                                 <div style={{ position: 'relative', flex: 1 }}>
                                     <input
-                                        value={golfcoreSearch}
-                                        onChange={e => setGolfcoreSearch(e.target.value)}
-                                        placeholder="Search GolfCore courses (e.g. Pebble Beach, Nags Head)..."
+                                        value={opengolfSearch}
+                                        onChange={e => setOpengolfSearch(e.target.value)}
+                                        placeholder="Search OpenGolfAPI courses (e.g. Duck Woods, Pebble Beach)..."
                                         style={{ width: '100%', padding: '10px 10px 10px 35px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
                                     />
                                     <span style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }}>⛳</span>
-                                    {searchingGolfcore && (
+                                    {searchingOpengolf && (
                                         <span style={{ position: 'absolute', right: '10px', top: '10px', color: 'var(--accent)', fontSize: '0.8rem' }}>Searching...</span>
                                     )}
                                 </div>
                             </div>
 
-                            {pendingGolfcoreData && (
+                            {pendingOpengolfData && (
                                 <div style={{ marginBottom: '0.75rem', padding: '8px 12px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: '4px', fontSize: '0.85rem', color: '#34d399', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
                                     <span>
-                                        ✓ Ready from GolfCore: <strong>{pendingGolfcoreData.name}</strong> ({pendingGolfcoreData.tees?.length || 0} tees, {pendingGolfcoreData.holes?.length || 0} holes{pendingGolfcoreData.architect ? `, Architect: ${pendingGolfcoreData.architect}` : ''})
+                                        ✓ Ready from OpenGolfAPI: <strong>{pendingOpengolfData.name}</strong> ({pendingOpengolfData.tees?.length || 0} tees, {pendingOpengolfData.holes?.length || 0} holes{pendingOpengolfData.architect ? `, Architect: ${pendingOpengolfData.architect}` : ''})
                                     </span>
                                     <button
                                         type="button"
-                                        onClick={() => setPendingGolfcoreData(null)}
+                                        onClick={() => setPendingOpengolfData(null)}
                                         style={{ background: 'transparent', border: 'none', color: '#34d399', cursor: 'pointer', fontSize: '0.8rem', textDecoration: 'underline' }}
                                     >
                                         Clear
@@ -625,25 +625,22 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                                 </div>
                             )}
 
-                            {golfcoreResults.length > 0 && (
+                            {opengolfResults.length > 0 && (
                                 <div style={{ display: 'grid', gap: '0.5rem', maxHeight: '220px', overflowY: 'auto' }}>
-                                    {golfcoreResults.map(c => (
+                                    {opengolfResults.map(c => (
                                         <div
-                                            key={c.slug}
-                                            onClick={() => handleSelectGolfcoreCourse(c.slug)}
+                                            key={c.id}
+                                            onClick={() => handleSelectOpengolfCourse(c.id)}
                                             style={{ padding: '10px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', borderRadius: '4px', cursor: 'pointer', transition: 'all 0.2s' }}
                                         >
                                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                                                <span style={{ fontWeight: 'bold', color: 'var(--accent)' }}>{c.name}</span>
+                                                <span style={{ fontWeight: 'bold', color: 'var(--accent)' }}>{c.name || c.course_name}</span>
                                                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                                                    Par {c.par_total} · {c.hole_count} Holes
-                                                    {c.coverage?.contours ? ' · Contours' : ''}
+                                                    Par {c.par || 72}{c.type ? ` · ${c.type}` : ''}
                                                 </span>
                                             </div>
                                             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                                                {[c.city, c.region, c.country?.toUpperCase()].filter(Boolean).join(', ')}
-                                                {c.architect ? ` · Architect: ${c.architect}` : ''}
-                                                {c.year_built ? ` (${c.year_built})` : ''}
+                                                {[c.city, c.state].filter(Boolean).join(', ')}
                                             </div>
                                         </div>
                                     ))}
@@ -880,7 +877,7 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                                         className="btn-outline"
                                         style={{ padding: '6px 12px', fontSize: '0.85rem', borderColor: 'var(--accent)', color: 'var(--accent)' }}
                                     >
-                                        {enrichingCourse ? 'Fetching...' : '✨ Fetch History & GolfCore Info'}
+                                        {enrichingCourse ? 'Fetching...' : '✨ Fetch History & OpenGolf Info'}
                                     </button>
                                     <button
                                         type="button"
@@ -889,7 +886,7 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                                         className="btn-outline"
                                         style={{ padding: '6px 12px', fontSize: '0.85rem' }}
                                     >
-                                        ⛳ Sync Tees from GolfCore
+                                        ⛳ Sync Tees from OpenGolfAPI
                                     </button>
                                 </div>
                             </div>
@@ -913,13 +910,13 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                                     {selectedCourse.golfcoreUrl && (
                                         <div style={{ marginBottom: '0.4rem', color: 'var(--text-muted)', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
                                             <span>
-                                                GolfCore Linked:{' '}
+                                                OpenGolfAPI Linked:{' '}
                                                 <a href={selectedCourse.golfcoreUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>
-                                                    {selectedCourse.golfcoreSlug || 'View on GolfCore'}
+                                                    View Course Profile
                                                 </a>
                                             </span>
-                                            {selectedCourse.golfcoreData?.coverage?.contours && <span style={{ color: '#34d399' }}>• Green Contours</span>}
-                                            {selectedCourse.golfcoreData?.coverage?.wind && <span style={{ color: '#34d399' }}>• Wind Modeling</span>}
+                                            {selectedCourse.golfcoreData?.type && <span style={{ color: '#34d399' }}>• {selectedCourse.golfcoreData.type}</span>}
+                                            {selectedCourse.golfcoreData?.fairwayGrass && <span style={{ color: '#34d399' }}>• {selectedCourse.golfcoreData.fairwayGrass}</span>}
                                         </div>
                                     )}
                                     {Array.isArray(selectedCourse.historyData?.interestingFacts) && selectedCourse.historyData.interestingFacts.length > 0 && (

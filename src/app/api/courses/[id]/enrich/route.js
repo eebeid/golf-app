@@ -2,11 +2,11 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getSession, checkTournamentAdmin, unauthorized, forbidden } from '@/lib/apiAuth';
 import {
-    getGolfCoreCourseDetails,
-    findBestGolfCoreMatch,
-    mapGolfCoreToCourseData,
+    getOpenGolfCourseDetails,
+    findBestOpenGolfMatch,
+    mapOpenGolfToCourseData,
     fetchCourseHistoryAndFacts
-} from '@/lib/golfcore';
+} from '@/lib/opengolf';
 
 export async function POST(request, { params }) {
     try {
@@ -16,7 +16,7 @@ export async function POST(request, { params }) {
         const { id } = await params;
         const body = await request.json().catch(() => ({}));
         const {
-            golfcoreSlug = null,
+            opengolfId = null,
             syncTees = false,
             overwriteDescription = false
         } = body;
@@ -37,20 +37,21 @@ export async function POST(request, { params }) {
         const { isAuthorized } = await checkTournamentAdmin(session, course.tournament);
         if (!isAuthorized) return forbidden();
 
-        // 1. Lookup GolfCore metadata (use provided slug, existing golfcoreSlug, or auto-match)
-        let gcRaw = null;
-        const targetSlug = golfcoreSlug || course.golfcoreSlug;
+        // 1. Lookup OpenGolfAPI metadata (use provided opengolfId, existing OpenGolf ID, or auto-match)
+        let ogRaw = null;
+        const existingOgId = course.golfcoreData?.provider === 'opengolf' ? course.golfcoreSlug : null;
+        const targetId = opengolfId || existingOgId;
         try {
-            if (targetSlug) {
-                gcRaw = await getGolfCoreCourseDetails(targetSlug);
+            if (targetId) {
+                ogRaw = await getOpenGolfCourseDetails(targetId);
             } else {
-                gcRaw = await findBestGolfCoreMatch(course.name, course.address, course.lat, course.lng);
+                ogRaw = await findBestOpenGolfMatch(course.name, course.address, course.lat, course.lng);
             }
-        } catch (gcErr) {
-            console.warn(`GolfCore lookup warning for "${course.name}":`, gcErr.message);
+        } catch (ogErr) {
+            console.warn(`OpenGolfAPI lookup warning for "${course.name}":`, ogErr.message);
         }
 
-        const mapped = gcRaw ? mapGolfCoreToCourseData(gcRaw) : null;
+        const mapped = ogRaw ? mapOpenGolfToCourseData(ogRaw) : null;
 
         const existingTees = Array.isArray(course.tees) ? course.tees : [];
         const existingHoles = Array.isArray(course.holes) ? course.holes : [];
@@ -64,8 +65,9 @@ export async function POST(request, { params }) {
         const nextYearBuilt = mapped?.yearBuilt ?? course.yearBuilt ?? null;
         const nextGolfcoreData = mapped?.golfcoreData || course.golfcoreData || null;
         const nextPar = (shouldUpdateTees && mapped?.par) ? mapped.par : course.par;
+        const nextWebsite = mapped?.website || course.website || null;
 
-        // 2. Fetch Wikipedia history & interesting facts
+        // 2. Fetch history & interesting facts
         const historyData = await fetchCourseHistoryAndFacts({
             name: mapped?.name || course.name,
             address: mapped?.address || course.address,
@@ -74,7 +76,7 @@ export async function POST(request, { params }) {
             par: nextPar,
             tees: nextTees,
             golfcoreData: nextGolfcoreData,
-            website: mapped?.website || course.website || null
+            website: nextWebsite
         });
 
         const nextDescription = (overwriteDescription || !course.description || !course.description.trim())
@@ -90,7 +92,7 @@ export async function POST(request, { params }) {
                 par: nextPar,
                 architect: nextArchitect,
                 yearBuilt: nextYearBuilt,
-                website: mapped?.website || course.website || null,
+                website: nextWebsite,
                 phone: mapped?.phone || course.phone || null,
                 golfcoreSlug: mapped?.golfcoreSlug || course.golfcoreSlug || null,
                 golfcoreUrl: mapped?.golfcoreUrl || course.golfcoreUrl || null,
@@ -105,7 +107,7 @@ export async function POST(request, { params }) {
 
         return NextResponse.json({
             course: updated,
-            golfcoreMatched: Boolean(mapped),
+            opengolfMatched: Boolean(mapped),
             teesSynced: Boolean(shouldUpdateTees),
             wikipediaMatched: Boolean(historyData?.wikipediaUrl)
         });

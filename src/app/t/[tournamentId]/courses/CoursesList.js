@@ -205,16 +205,16 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                                     <BookOpen size={18} />
                                                     Course History &amp; Highlights
                                                 </h3>
-                                                {course.golfcoreData?.coverage && (
+                                                {course.golfcoreData && (
                                                     <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                                                        {course.golfcoreData.coverage.contours && (
+                                                        {course.golfcoreData.type && (
                                                             <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '999px', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-                                                                Green Contours
+                                                                {course.golfcoreData.type}
                                                             </span>
                                                         )}
-                                                        {course.golfcoreData.coverage.wind && (
+                                                        {course.golfcoreData.insights?.hazard_count > 0 && (
                                                             <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '999px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-                                                                Wind Modeled
+                                                                {course.golfcoreData.insights.hazard_count} Hazards Mapped
                                                             </span>
                                                         )}
                                                     </div>
@@ -255,7 +255,7 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                                     )}
                                                     {course.golfcoreUrl && (
                                                         <a href={course.golfcoreUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
-                                                            Course data via GolfCore (www.golfcore.org) <ExternalLink size={12} />
+                                                            Course data via OpenGolfAPI (ODbL) <ExternalLink size={12} />
                                                         </a>
                                                     )}
                                                 </div>
@@ -306,9 +306,9 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                             </Link>
                                         )}
 
-                                        {course.golfcoreAppUrl && (
+                                        {course.golfcoreUrl && (
                                             <a
-                                                href={course.golfcoreAppUrl}
+                                                href={course.golfcoreUrl}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="btn-outline"
@@ -322,7 +322,7 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                                     textDecoration: 'none'
                                                 }}
                                             >
-                                                <ExternalLink size={15} /> Open GPS Map in GolfCore
+                                                <ExternalLink size={15} /> View on OpenGolfAPI
                                             </a>
                                         )}
                                     </div>

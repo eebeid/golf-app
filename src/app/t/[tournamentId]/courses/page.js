@@ -3,11 +3,11 @@ import Image from 'next/image';
 import { redirect } from 'next/navigation';
 import CoursesList from './CoursesList';
 import {
-    findBestGolfCoreMatch,
-    getGolfCoreCourseDetails,
-    mapGolfCoreToCourseData,
+    findBestOpenGolfMatch,
+    getOpenGolfCourseDetails,
+    mapOpenGolfToCourseData,
     fetchCourseHistoryAndFacts
-} from '@/lib/golfcore';
+} from '@/lib/opengolf';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,20 +50,20 @@ export default async function CoursesPage({ params }) {
         redirect(`/t/${slug}`);
     }
 
-    // Lazily enrich courses that don't yet have historyData or GolfCore metadata cached
+    // Lazily enrich courses that don't yet have OpenGolfAPI metadata or historyData cached
     const courses = await Promise.all(
         rawCourses.map(async (course) => {
-            if (course.historyData && (course.golfcoreSlug || course.architect)) {
+            if (course.historyData && course.golfcoreData?.provider === 'opengolf') {
                 return course;
             }
             try {
-                let gcRaw = null;
-                if (course.golfcoreSlug) {
-                    gcRaw = await getGolfCoreCourseDetails(course.golfcoreSlug);
+                let ogRaw = null;
+                if (course.golfcoreData?.provider === 'opengolf' && course.golfcoreSlug) {
+                    ogRaw = await getOpenGolfCourseDetails(course.golfcoreSlug);
                 } else {
-                    gcRaw = await findBestGolfCoreMatch(course.name, course.address, course.lat, course.lng);
+                    ogRaw = await findBestOpenGolfMatch(course.name, course.address, course.lat, course.lng);
                 }
-                const mapped = gcRaw ? mapGolfCoreToCourseData(gcRaw) : null;
+                const mapped = ogRaw ? mapOpenGolfToCourseData(ogRaw) : null;
                 const nextTees = (Array.isArray(course.tees) && course.tees.length > 0)
                     ? course.tees
                     : (mapped?.tees || []);
@@ -72,9 +72,10 @@ export default async function CoursesPage({ params }) {
                     : (mapped?.holes || []);
                 const nextArchitect = course.architect || mapped?.architect || null;
                 const nextYearBuilt = course.yearBuilt ?? mapped?.yearBuilt ?? null;
-                const nextGolfcoreData = course.golfcoreData || mapped?.golfcoreData || null;
+                const nextGolfcoreData = mapped?.golfcoreData || course.golfcoreData || null;
+                const nextWebsite = course.website || mapped?.website || null;
 
-                const historyData = course.historyData || await fetchCourseHistoryAndFacts({
+                const historyData = await fetchCourseHistoryAndFacts({
                     name: mapped?.name || course.name,
                     address: course.address || mapped?.address || '',
                     architect: nextArchitect,
@@ -82,12 +83,12 @@ export default async function CoursesPage({ params }) {
                     par: course.par || mapped?.par || 72,
                     tees: nextTees,
                     golfcoreData: nextGolfcoreData,
-                    website: course.website || mapped?.website || null
+                    website: nextWebsite
                 });
 
-                const nextDescription = (course.description && course.description.trim())
+                const nextDescription = (course.description && course.description.trim() && course.golfcoreData?.provider === 'opengolf')
                     ? course.description
-                    : (historyData?.summary || '');
+                    : (historyData?.summary || course.description || '');
 
                 const updated = await prisma.course.update({
                     where: { id: course.id },
@@ -97,11 +98,11 @@ export default async function CoursesPage({ params }) {
                         lng: course.lng ?? mapped?.lng ?? null,
                         architect: nextArchitect,
                         yearBuilt: nextYearBuilt,
-                        website: course.website || mapped?.website || null,
+                        website: nextWebsite,
                         phone: course.phone || mapped?.phone || null,
-                        golfcoreSlug: course.golfcoreSlug || mapped?.golfcoreSlug || null,
-                        golfcoreUrl: course.golfcoreUrl || mapped?.golfcoreUrl || null,
-                        golfcoreAppUrl: course.golfcoreAppUrl || mapped?.golfcoreAppUrl || null,
+                        golfcoreSlug: mapped?.golfcoreSlug || course.golfcoreSlug || null,
+                        golfcoreUrl: mapped?.golfcoreUrl || course.golfcoreUrl || null,
+                        golfcoreAppUrl: mapped?.golfcoreAppUrl || course.golfcoreAppUrl || null,
                         golfcoreData: nextGolfcoreData,
                         historyData,
                         description: nextDescription || null,
