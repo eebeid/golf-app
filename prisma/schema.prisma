@@ -84,17 +84,27 @@ model Score {
 }
 
 model Course {
-  id           String     @id @default(uuid())
-  name         String
-  address      String?
-  par          Int        @default(72)
-  tees         Json?
-  holes        Json?
-  tournamentId String
-  lat          Float?
-  lng          Float?
-  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  scores       Score[]
+  id             String     @id @default(uuid())
+  name           String
+  address        String?
+  par            Int        @default(72)
+  tees           Json?
+  holes          Json?
+  tournamentId   String
+  lat            Float?
+  lng            Float?
+  description    String?
+  architect      String?
+  yearBuilt      Int?
+  website        String?
+  phone          String?
+  golfcoreSlug   String?
+  golfcoreUrl    String?
+  golfcoreAppUrl String?
+  golfcoreData   Json?
+  historyData    Json?
+  tournament     Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  scores         Score[]
 
   @@index([tournamentId])
 }

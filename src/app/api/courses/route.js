@@ -1,9 +1,7 @@
 
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import { isSuperAdmin } from "@/lib/admin";
+import { getSession, checkTournamentAdmin, unauthorized, forbidden } from '@/lib/apiAuth';
 
 export async function GET(request) {
     const { searchParams } = new URL(request.url);
@@ -16,6 +14,10 @@ export async function GET(request) {
             const courses = await prisma.course.findMany({
                 orderBy: { name: 'asc' },
                 distinct: ['name'], // Only return unique names
+            });
+            courses.forEach(c => {
+                if (typeof c.holes === 'string') { try { c.holes = JSON.parse(c.holes); } catch(e) {} }
+                if (typeof c.tees === 'string') { try { c.tees = JSON.parse(c.tees); } catch(e) {} }
             });
             return NextResponse.json(courses);
         } catch (error) {
@@ -35,6 +37,10 @@ export async function GET(request) {
             where: { tournamentId: tId },
             orderBy: { name: 'asc' }
         });
+        courses.forEach(c => {
+            if (typeof c.holes === 'string') { try { c.holes = JSON.parse(c.holes); } catch(e) {} }
+            if (typeof c.tees === 'string') { try { c.tees = JSON.parse(c.tees); } catch(e) {} }
+        });
         return NextResponse.json(courses);
     } catch (error) {
         return NextResponse.json({ error: 'Failed to fetch courses' }, { status: 500 });
@@ -43,10 +49,8 @@ export async function GET(request) {
 
 export async function POST(request) {
     try {
-        const session = await getServerSession(authOptions);
-        if (!session || !session.user) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const session = await getSession();
+        if (!session?.user) return unauthorized();
 
         const body = await request.json();
         let { courses, tournamentId } = body;
@@ -70,18 +74,8 @@ export async function POST(request) {
             return NextResponse.json({ error: 'Tournament not found' }, { status: 404 });
         }
 
-        // AUTHORIZATION CHECK
-        let isAuthorized = isSuperAdmin(session.user.email) || tournament.ownerId === session.user.id;
-        if (!isAuthorized) {
-            const manager = await prisma.player.findFirst({
-                where: { tournamentId: tournament.id, email: session.user.email, isManager: true }
-            });
-            if (manager) isAuthorized = true;
-        }
-
-        if (!isAuthorized) {
-            return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-        }
+        const { isAuthorized } = await checkTournamentAdmin(session, tournament);
+        if (!isAuthorized) return forbidden();
 
         if (!Array.isArray(courses)) {
             return NextResponse.json({ error: 'Courses must be an array' }, { status: 400 });
@@ -110,6 +104,20 @@ export async function POST(request) {
 
             const isUuid = c.id && typeof c.id === 'string' && c.id.length > 30;
 
+            const optionalFields = {
+                description: c.description !== undefined ? (c.description || null) : undefined,
+                architect: c.architect !== undefined ? (c.architect || null) : undefined,
+                yearBuilt: c.yearBuilt !== undefined ? (c.yearBuilt ? parseInt(c.yearBuilt) : null) : undefined,
+                website: c.website !== undefined ? (c.website || null) : undefined,
+                phone: c.phone !== undefined ? (c.phone || null) : undefined,
+                golfcoreSlug: c.golfcoreSlug !== undefined ? (c.golfcoreSlug || null) : undefined,
+                golfcoreUrl: c.golfcoreUrl !== undefined ? (c.golfcoreUrl || null) : undefined,
+                golfcoreAppUrl: c.golfcoreAppUrl !== undefined ? (c.golfcoreAppUrl || null) : undefined,
+                golfcoreData: c.golfcoreData !== undefined ? c.golfcoreData : undefined,
+                historyData: c.historyData !== undefined ? c.historyData : undefined,
+            };
+            Object.keys(optionalFields).forEach(k => optionalFields[k] === undefined && delete optionalFields[k]);
+
             if (isUuid) {
                 const updated = await prisma.course.update({
                     where: { id: c.id },
@@ -120,7 +128,8 @@ export async function POST(request) {
                         lat: isNaN(lat) ? null : lat,
                         lng: isNaN(lng) ? null : lng,
                         tees: c.tees || [],
-                        holes: c.holes || []
+                        holes: c.holes || [],
+                        ...optionalFields
                     }
                 });
                 results.push(updated);
@@ -138,6 +147,7 @@ export async function POST(request) {
                             par: 4,
                             handicapIndex: i + 1
                         })),
+                        ...optionalFields,
                         tournamentId: tournament.id
                     }
                 });

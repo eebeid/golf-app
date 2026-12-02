@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
-import { Clock, Users, ChevronDown, ChevronUp, ClipboardList } from 'lucide-react';
+import { Clock, ChevronDown, ChevronUp, ClipboardList, Compass, Calendar, MapPin, Globe, BookOpen, Sparkles, ExternalLink } from 'lucide-react';
 
 export default function CoursesList({ courses, teeTimes = [] }) {
     const [expandedCourseId, setExpandedCourseId] = useState(null);
@@ -97,8 +97,36 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                             {course.name}
                                         </h2>
                                     </div>
-                                    <div style={{ display: 'flex', gap: '2rem', marginBottom: '1.5rem', color: 'var(--text-muted)' }}>
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', marginBottom: '1.5rem', color: 'var(--text-muted)', fontSize: '0.95rem', alignItems: 'center' }}>
                                         <span>Par: <strong style={{ color: 'var(--text-main)' }}>{course.par}</strong></span>
+                                        {course.architect && (
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                <Compass size={15} style={{ color: 'var(--accent)' }} />
+                                                Architect: <strong style={{ color: 'var(--text-main)' }}>{course.architect}</strong>
+                                            </span>
+                                        )}
+                                        {course.yearBuilt && (
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                <Calendar size={15} style={{ color: 'var(--accent)' }} />
+                                                Est. <strong style={{ color: 'var(--text-main)' }}>{course.yearBuilt}</strong>
+                                            </span>
+                                        )}
+                                        {course.address && (
+                                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                <MapPin size={15} style={{ color: 'var(--accent)' }} />
+                                                {course.address}
+                                            </span>
+                                        )}
+                                        {course.website && (
+                                            <a
+                                                href={course.website.startsWith('http') ? course.website : `https://${course.website}`}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--accent)', textDecoration: 'none' }}
+                                            >
+                                                <Globe size={15} /> Club Website
+                                            </a>
+                                        )}
                                     </div>
 
                                     {course.rounds && course.rounds.length > 0 && (
@@ -164,7 +192,76 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                         );
                                     })()}
 
-                                    <p style={{ marginBottom: '2rem', lineHeight: 1.8 }}>{course.description}</p>
+                                    {(course.description || course.historyData?.summary || course.historyData?.historySection || (course.historyData?.interestingFacts && course.historyData.interestingFacts.length > 0)) && (
+                                        <div style={{
+                                            marginBottom: '2rem',
+                                            padding: '1.5rem',
+                                            background: 'rgba(255, 255, 255, 0.03)',
+                                            borderRadius: 'var(--radius)',
+                                            border: '1px solid rgba(212, 175, 55, 0.18)'
+                                        }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                                                <h3 style={{ margin: 0, color: 'var(--accent)', fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                                                    <BookOpen size={18} />
+                                                    Course History &amp; Highlights
+                                                </h3>
+                                                {course.golfcoreData?.coverage && (
+                                                    <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                                                        {course.golfcoreData.coverage.contours && (
+                                                            <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '999px', background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
+                                                                Green Contours
+                                                            </span>
+                                                        )}
+                                                        {course.golfcoreData.coverage.wind && (
+                                                            <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: '999px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+                                                                Wind Modeled
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            {(course.description || course.historyData?.summary) && (
+                                                <p style={{ marginBottom: course.historyData?.historySection || course.historyData?.interestingFacts?.length ? '1rem' : 0, lineHeight: 1.75, color: 'var(--text-main)' }}>
+                                                    {course.description || course.historyData?.summary}
+                                                </p>
+                                            )}
+
+                                            {course.historyData?.historySection && (
+                                                <p style={{ marginBottom: course.historyData?.interestingFacts?.length ? '1rem' : 0, lineHeight: 1.7, color: 'var(--text-muted)', fontSize: '0.95rem', borderLeft: '2px solid rgba(212, 175, 55, 0.4)', paddingLeft: '0.85rem' }}>
+                                                    {course.historyData.historySection}
+                                                </p>
+                                            )}
+
+                                            {Array.isArray(course.historyData?.interestingFacts) && course.historyData.interestingFacts.length > 0 && (
+                                                <div style={{ marginTop: '0.75rem' }}>
+                                                    <div style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--accent)', marginBottom: '0.45rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                                                        <Sparkles size={14} /> Interesting Facts
+                                                    </div>
+                                                    <ul style={{ margin: 0, paddingLeft: '1.25rem', color: 'var(--text-muted)', fontSize: '0.92rem', lineHeight: 1.65 }}>
+                                                        {course.historyData.interestingFacts.map((fact, idx) => (
+                                                            <li key={idx} style={{ marginBottom: '0.25rem' }}>{fact}</li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            )}
+
+                                            {(course.historyData?.wikipediaUrl || course.golfcoreUrl) && (
+                                                <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', gap: '1.25rem', flexWrap: 'wrap', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                                                    {course.historyData?.wikipediaUrl && (
+                                                        <a href={course.historyData.wikipediaUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                                            History source: Wikipedia <ExternalLink size={12} />
+                                                        </a>
+                                                    )}
+                                                    {course.golfcoreUrl && (
+                                                        <a href={course.golfcoreUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--text-muted)', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                                                            Course data via GolfCore (www.golfcore.org) <ExternalLink size={12} />
+                                                        </a>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
 
                                     <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center', marginBottom: '1rem' }}>
                                         <button
@@ -207,6 +304,26 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                             >
                                                 <ClipboardList size={16} /> Score for Group
                                             </Link>
+                                        )}
+
+                                        {course.golfcoreAppUrl && (
+                                            <a
+                                                href={course.golfcoreAppUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="btn-outline"
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '0.45rem',
+                                                    padding: '8px 16px',
+                                                    borderRadius: 'var(--radius)',
+                                                    fontSize: '0.9rem',
+                                                    textDecoration: 'none'
+                                                }}
+                                            >
+                                                <ExternalLink size={15} /> Open GPS Map in GolfCore
+                                            </a>
                                         )}
                                     </div>
 

@@ -20,6 +20,13 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
     const [newCourseAddress, setNewCourseAddress] = useState('');
     const [newCourseLat, setNewCourseLat] = useState(null);
     const [newCourseLng, setNewCourseLng] = useState(null);
+    const [searchProvider, setSearchProvider] = useState('golfcore'); // 'golfcore' | 'google'
+    const [golfcoreSearch, setGolfcoreSearch] = useState('');
+    const [golfcoreResults, setGolfcoreResults] = useState([]);
+    const [searchingGolfcore, setSearchingGolfcore] = useState(false);
+    const [pendingGolfcoreData, setPendingGolfcoreData] = useState(null);
+    const [enrichingCourse, setEnrichingCourse] = useState(false);
+    const [enrichMessage, setEnrichMessage] = useState('');
 
     useEffect(() => {
         if (courses.length > 0 && selectedCourseId === 1) {
@@ -94,21 +101,27 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
             
             if (res.ok && data.tees && data.tees.length > 0) {
                 if (course.tees && course.tees.length > 0) {
-                    const confirm = window.confirm(`Found ${data.tees.length} tees on NCRDB. Replace existing tees?`);
+                    const confirm = window.confirm(`Found ${data.tees.length} tees and 18-hole handicap ratings on USGA database. Update tees and hole data for ${course.name}?`);
                     if (!confirm) {
                         setFetchingNcrdb(false);
                         return;
                     }
                 }
                 handleCourseUpdate('tees', data.tees);
+                if (data.holes && data.holes.length > 0) {
+                    handleCourseUpdate('holes', data.holes);
+                }
+                if (data.course?.par) {
+                    handleCourseUpdate('par', data.course.par);
+                }
                 setSelectedTeeIndex(0);
-                alert(`Successfully imported ${data.tees.length} tees from USGA NCRDB.`);
+                alert(`Successfully imported ${data.tees.length} official tees and 18-hole handicap allocations from USGA!`);
             } else {
-                alert('No tees found on NCRDB for this course name.');
+                alert(data.message || 'No courses matched in USGA database.');
             }
         } catch (e) {
             console.error(e);
-            alert('Error fetching from NCRDB');
+            alert('Error fetching from USGA database');
         } finally {
             setFetchingNcrdb(false);
         }
@@ -310,6 +323,96 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
         return () => clearTimeout(delayDebounceFn);
     }, [courseSearch]);
 
+    useEffect(() => {
+        const delayDebounceFn = setTimeout(async () => {
+            if (golfcoreSearch.trim().length < 2) {
+                setGolfcoreResults([]);
+                return;
+            }
+            setSearchingGolfcore(true);
+            try {
+                const res = await fetch(`/api/golfcore/courses?q=${encodeURIComponent(golfcoreSearch.trim())}&limit=10`);
+                const data = await res.json();
+                if (res.ok && Array.isArray(data.courses)) {
+                    setGolfcoreResults(data.courses);
+                } else {
+                    setGolfcoreResults([]);
+                }
+            } catch (e) {
+                console.error('GolfCore search error:', e);
+                setGolfcoreResults([]);
+            } finally {
+                setSearchingGolfcore(false);
+            }
+        }, 400);
+        return () => clearTimeout(delayDebounceFn);
+    }, [golfcoreSearch]);
+
+    const handleSelectGolfcoreCourse = async (slug) => {
+        setSearchingGolfcore(true);
+        try {
+            const res = await fetch(`/api/golfcore/courses?slug=${encodeURIComponent(slug)}&includeHistory=true`);
+            const data = await res.json();
+            if (res.ok && data.course) {
+                const gc = data.course;
+                setNewCourseName(gc.name || '');
+                setNewCourseAddress(gc.address || '');
+                setNewCoursePar(gc.par || 72);
+                setNewCourseHolesCount(gc.holes?.length || gc.golfcoreData?.holeCount || 18);
+                setNewCourseLat(gc.lat ?? null);
+                setNewCourseLng(gc.lng ?? null);
+                setPendingGolfcoreData({
+                    ...gc,
+                    historyData: data.historyData || null,
+                    description: data.historyData?.summary || ''
+                });
+                setGolfcoreResults([]);
+                setGolfcoreSearch('');
+            } else {
+                alert('Failed to fetch GolfCore course details: ' + (data.error || 'Unknown error'));
+            }
+        } catch (e) {
+            console.error(e);
+            alert('Error fetching GolfCore course details');
+        } finally {
+            setSearchingGolfcore(false);
+        }
+    };
+
+    const handleEnrichCourse = async ({ syncTees = false, overwriteDescription = false } = {}) => {
+        if (!selectedCourseId) return;
+        setEnrichingCourse(true);
+        setEnrichMessage('');
+        try {
+            const res = await fetch(`/api/courses/${selectedCourseId}/enrich`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ syncTees, overwriteDescription })
+            });
+            const data = await res.json();
+            if (res.ok && data.course) {
+                setCourses(courses.map(c => (c.id === selectedCourseId ? data.course : c)));
+                const parts = [];
+                if (data.golfcoreMatched) parts.push('GolfCore metadata');
+                if (data.teesSynced) parts.push('tees & holes');
+                if (data.wikipediaMatched) parts.push('Wikipedia history');
+                setEnrichMessage(
+                    parts.length > 0
+                        ? `Updated ${parts.join(', ')}!`
+                        : 'Course history & facts refreshed!'
+                );
+                setTimeout(() => setEnrichMessage(''), 4000);
+            } else {
+                setEnrichMessage(data.error || 'Failed to fetch course info');
+            }
+        } catch (e) {
+            console.error(e);
+            setEnrichMessage('Error fetching course info');
+        } finally {
+            setEnrichingCourse(false);
+        }
+    };
+
     const handleSelectCoursePlace = async (placeId) => {
         setSearchingCoursePlaces(true);
         try {
@@ -342,24 +445,35 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
         setAddingCourse(true);
         setAddCourseStep('saving');
         try {
+            const coursePayload = pendingGolfcoreData
+                ? {
+                    ...pendingGolfcoreData,
+                    name: courseName,
+                    par: parseInt(newCoursePar),
+                    address: newCourseAddress,
+                    lat: newCourseLat,
+                    lng: newCourseLng,
+                }
+                : {
+                    name: courseName,
+                    par: parseInt(newCoursePar),
+                    address: newCourseAddress,
+                    lat: newCourseLat,
+                    lng: newCourseLng,
+                    tees: [],
+                    holes: Array.from({ length: newCourseHolesCount }, (_, i) => ({
+                        number: i + 1,
+                        par: 4,
+                        handicapIndex: i + 1
+                    }))
+                };
+
             const res = await fetch('/api/courses', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     tournamentId,
-                    courses: [{
-                        name: courseName,
-                        par: parseInt(newCoursePar),
-                        address: newCourseAddress,
-                        lat: newCourseLat,
-                        lng: newCourseLng,
-                        tees: [],
-                        holes: Array.from({ length: newCourseHolesCount }, (_, i) => ({
-                            number: i + 1,
-                            par: 4,
-                            handicapIndex: i + 1
-                        }))
-                    }]
+                    courses: [coursePayload]
                 })
             });
 
@@ -370,10 +484,24 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                 ? addedData[addedData.length - 1]?.id
                 : addedData?.id;
 
+            // If added manually or via Google Places, auto-enrich from GolfCore + Wikipedia
+            if (newCourseId && !pendingGolfcoreData) {
+                try {
+                    await fetch(`/api/courses/${newCourseId}/enrich`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ syncTees: true, overwriteDescription: true })
+                    });
+                } catch (enrichErr) {
+                    console.warn('Auto-enrich skipped:', enrichErr);
+                }
+            }
+
             setNewCourseName('');
             setNewCourseAddress('');
             setNewCourseLat(null);
             setNewCourseLng(null);
+            setPendingGolfcoreData(null);
             setNewCoursePar(72);
             setNewCourseHolesCount(18);
             await fetchCourses();
@@ -422,36 +550,139 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                 <h3 style={{ marginBottom: '1rem', color: 'var(--accent)', fontSize: '1.1rem' }}>Add New Course</h3>
 
                 <div style={{ marginBottom: '1.5rem', padding: '1rem', background: 'rgba(212, 175, 55, 0.05)', borderRadius: 'var(--radius)', border: '1px solid rgba(212, 175, 55, 0.2)' }}>
-                    <h4 style={{ color: 'var(--accent)', marginBottom: '0.5rem', margin: 0 }}>🔍 Search via Google Places</h4>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>Auto-fill the form by searching for a golf course.</p>
-                    <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
-                        <div style={{ position: 'relative', flex: 1 }}>
-                            <input
-                                value={courseSearch}
-                                onChange={e => setCourseSearch(e.target.value)}
-                                placeholder="Start typing a golf course name..."
-                                style={{ width: '100%', padding: '10px 10px 10px 35px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
-                            />
-                            <span style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }}>🔍</span>
-                            {searchingCoursePlaces && (
-                                <span style={{ position: 'absolute', right: '10px', top: '10px', color: 'var(--accent)', fontSize: '0.8rem' }}>Loading...</span>
-                            )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                        <h4 style={{ color: 'var(--accent)', margin: 0 }}>
+                            {searchProvider === 'golfcore' ? '⛳ Search via GolfCore' : '🔍 Search via Google Places'}
+                        </h4>
+                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            <button
+                                type="button"
+                                onClick={() => setSearchProvider('golfcore')}
+                                style={{
+                                    padding: '4px 10px',
+                                    fontSize: '0.8rem',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer',
+                                    border: `1px solid ${searchProvider === 'golfcore' ? 'var(--accent)' : 'var(--glass-border)'}`,
+                                    background: searchProvider === 'golfcore' ? 'var(--accent)' : 'transparent',
+                                    color: searchProvider === 'golfcore' ? '#000' : 'var(--text-muted)',
+                                    fontWeight: searchProvider === 'golfcore' ? 'bold' : 'normal'
+                                }}
+                            >
+                                GolfCore (Tees &amp; History)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setSearchProvider('google')}
+                                style={{
+                                    padding: '4px 10px',
+                                    fontSize: '0.8rem',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer',
+                                    border: `1px solid ${searchProvider === 'google' ? 'var(--accent)' : 'var(--glass-border)'}`,
+                                    background: searchProvider === 'google' ? 'var(--accent)' : 'transparent',
+                                    color: searchProvider === 'google' ? '#000' : 'var(--text-muted)',
+                                    fontWeight: searchProvider === 'google' ? 'bold' : 'normal'
+                                }}
+                            >
+                                Google Places
+                            </button>
                         </div>
                     </div>
 
-                    {coursePlaceResults.length > 0 && (
-                        <div style={{ display: 'grid', gap: '0.5rem', maxHeight: '200px', overflowY: 'auto' }}>
-                            {coursePlaceResults.map(p => (
-                                <div
-                                    key={p.place_id}
-                                    onClick={() => handleSelectCoursePlace(p.place_id)}
-                                    style={{ padding: '10px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', borderRadius: '4px', cursor: 'pointer', transition: 'all 0.2s', ':hover': { borderColor: 'var(--accent)' } }}
-                                >
-                                    <div style={{ fontWeight: 'bold', color: 'var(--accent)' }}>{p.name}</div>
-                                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{p.formatted_address}</div>
+                    {searchProvider === 'golfcore' ? (
+                        <>
+                            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
+                                Search the GolfCore course database to auto-fill scorecard tees, hole pars/stroke indexes, architect, year built, and course history.
+                            </p>
+                            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                                <div style={{ position: 'relative', flex: 1 }}>
+                                    <input
+                                        value={golfcoreSearch}
+                                        onChange={e => setGolfcoreSearch(e.target.value)}
+                                        placeholder="Search GolfCore courses (e.g. Pebble Beach, Nags Head)..."
+                                        style={{ width: '100%', padding: '10px 10px 10px 35px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
+                                    />
+                                    <span style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }}>⛳</span>
+                                    {searchingGolfcore && (
+                                        <span style={{ position: 'absolute', right: '10px', top: '10px', color: 'var(--accent)', fontSize: '0.8rem' }}>Searching...</span>
+                                    )}
                                 </div>
-                            ))}
-                        </div>
+                            </div>
+
+                            {pendingGolfcoreData && (
+                                <div style={{ marginBottom: '0.75rem', padding: '8px 12px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.4)', borderRadius: '4px', fontSize: '0.85rem', color: '#34d399', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                                    <span>
+                                        ✓ Ready from GolfCore: <strong>{pendingGolfcoreData.name}</strong> ({pendingGolfcoreData.tees?.length || 0} tees, {pendingGolfcoreData.holes?.length || 0} holes{pendingGolfcoreData.architect ? `, Architect: ${pendingGolfcoreData.architect}` : ''})
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPendingGolfcoreData(null)}
+                                        style={{ background: 'transparent', border: 'none', color: '#34d399', cursor: 'pointer', fontSize: '0.8rem', textDecoration: 'underline' }}
+                                    >
+                                        Clear
+                                    </button>
+                                </div>
+                            )}
+
+                            {golfcoreResults.length > 0 && (
+                                <div style={{ display: 'grid', gap: '0.5rem', maxHeight: '220px', overflowY: 'auto' }}>
+                                    {golfcoreResults.map(c => (
+                                        <div
+                                            key={c.slug}
+                                            onClick={() => handleSelectGolfcoreCourse(c.slug)}
+                                            style={{ padding: '10px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', borderRadius: '4px', cursor: 'pointer', transition: 'all 0.2s' }}
+                                        >
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                                                <span style={{ fontWeight: 'bold', color: 'var(--accent)' }}>{c.name}</span>
+                                                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                                                    Par {c.par_total} · {c.hole_count} Holes
+                                                    {c.coverage?.contours ? ' · Contours' : ''}
+                                                </span>
+                                            </div>
+                                            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                                                {[c.city, c.region, c.country?.toUpperCase()].filter(Boolean).join(', ')}
+                                                {c.architect ? ` · Architect: ${c.architect}` : ''}
+                                                {c.year_built ? ` (${c.year_built})` : ''}
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </>
+                    ) : (
+                        <>
+                            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1rem' }}>Auto-fill the form by searching for a golf course via Google Places.</p>
+                            <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+                                <div style={{ position: 'relative', flex: 1 }}>
+                                    <input
+                                        value={courseSearch}
+                                        onChange={e => setCourseSearch(e.target.value)}
+                                        placeholder="Start typing a golf course name..."
+                                        style={{ width: '100%', padding: '10px 10px 10px 35px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
+                                    />
+                                    <span style={{ position: 'absolute', left: '10px', top: '10px', color: 'var(--text-muted)' }}>🔍</span>
+                                    {searchingCoursePlaces && (
+                                        <span style={{ position: 'absolute', right: '10px', top: '10px', color: 'var(--accent)', fontSize: '0.8rem' }}>Loading...</span>
+                                    )}
+                                </div>
+                            </div>
+
+                            {coursePlaceResults.length > 0 && (
+                                <div style={{ display: 'grid', gap: '0.5rem', maxHeight: '200px', overflowY: 'auto' }}>
+                                    {coursePlaceResults.map(p => (
+                                        <div
+                                            key={p.place_id}
+                                            onClick={() => handleSelectCoursePlace(p.place_id)}
+                                            style={{ padding: '10px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', borderRadius: '4px', cursor: 'pointer', transition: 'all 0.2s' }}
+                                        >
+                                            <div style={{ fontWeight: 'bold', color: 'var(--accent)' }}>{p.name}</div>
+                                            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{p.formatted_address}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
 
@@ -606,6 +837,100 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                                     style={{ width: '100%', padding: '8px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
                                 />
                             </div>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem' }}>Architect</label>
+                                <input
+                                    value={selectedCourse.architect || ''}
+                                    onChange={(e) => handleCourseUpdate('architect', e.target.value)}
+                                    placeholder="e.g. Pete Dye"
+                                    style={{ width: '100%', padding: '8px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem' }}>Year Built</label>
+                                <input
+                                    type="number"
+                                    value={selectedCourse.yearBuilt || ''}
+                                    onChange={(e) => handleCourseUpdate('yearBuilt', e.target.value ? parseInt(e.target.value) : null)}
+                                    placeholder="e.g. 1988"
+                                    style={{ width: '100%', padding: '8px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
+                                />
+                            </div>
+                            <div>
+                                <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem' }}>Website</label>
+                                <input
+                                    value={selectedCourse.website || ''}
+                                    onChange={(e) => handleCourseUpdate('website', e.target.value)}
+                                    placeholder="https://..."
+                                    style={{ width: '100%', padding: '8px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
+                                />
+                            </div>
+                        </div>
+
+                        <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
+                                <label style={{ fontSize: '0.95rem', fontWeight: 'bold', color: 'var(--accent)', margin: 0 }}>
+                                    Course History &amp; Interesting Info
+                                </label>
+                                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleEnrichCourse({ syncTees: false, overwriteDescription: true })}
+                                        disabled={enrichingCourse}
+                                        className="btn-outline"
+                                        style={{ padding: '6px 12px', fontSize: '0.85rem', borderColor: 'var(--accent)', color: 'var(--accent)' }}
+                                    >
+                                        {enrichingCourse ? 'Fetching...' : '✨ Fetch History & GolfCore Info'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleEnrichCourse({ syncTees: true, overwriteDescription: false })}
+                                        disabled={enrichingCourse}
+                                        className="btn-outline"
+                                        style={{ padding: '6px 12px', fontSize: '0.85rem' }}
+                                    >
+                                        ⛳ Sync Tees from GolfCore
+                                    </button>
+                                </div>
+                            </div>
+
+                            {enrichMessage && (
+                                <div style={{ marginBottom: '0.75rem', fontSize: '0.85rem', color: '#34d399' }}>
+                                    {enrichMessage}
+                                </div>
+                            )}
+
+                            <textarea
+                                rows={4}
+                                value={selectedCourse.description || ''}
+                                onChange={(e) => handleCourseUpdate('description', e.target.value)}
+                                placeholder="Course history, design highlights, and interesting facts..."
+                                style={{ width: '100%', padding: '10px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px', lineHeight: 1.5, resize: 'vertical' }}
+                            />
+
+                            {(selectedCourse.golfcoreUrl || selectedCourse.historyData?.interestingFacts?.length > 0) && (
+                                <div style={{ marginTop: '0.75rem', padding: '0.75rem 1rem', background: 'rgba(255,255,255,0.03)', borderRadius: '6px', fontSize: '0.85rem' }}>
+                                    {selectedCourse.golfcoreUrl && (
+                                        <div style={{ marginBottom: '0.4rem', color: 'var(--text-muted)', display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                                            <span>
+                                                GolfCore Linked:{' '}
+                                                <a href={selectedCourse.golfcoreUrl} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)' }}>
+                                                    {selectedCourse.golfcoreSlug || 'View on GolfCore'}
+                                                </a>
+                                            </span>
+                                            {selectedCourse.golfcoreData?.coverage?.contours && <span style={{ color: '#34d399' }}>• Green Contours</span>}
+                                            {selectedCourse.golfcoreData?.coverage?.wind && <span style={{ color: '#34d399' }}>• Wind Modeling</span>}
+                                        </div>
+                                    )}
+                                    {Array.isArray(selectedCourse.historyData?.interestingFacts) && selectedCourse.historyData.interestingFacts.length > 0 && (
+                                        <ul style={{ margin: '0.35rem 0 0 1.2rem', padding: 0, color: 'var(--text-muted)' }}>
+                                            {selectedCourse.historyData.interestingFacts.map((fact, idx) => (
+                                                <li key={idx} style={{ marginBottom: '0.2rem' }}>{fact}</li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -646,7 +971,7 @@ export default function CourseSettingsTab({ tournamentId, courses, setCourses, f
                                     className="btn-primary"
                                     style={{ padding: '8px 12px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: '0.3rem', marginLeft: 'auto' }}
                                 >
-                                    {fetchingNcrdb ? 'Fetching...' : '⛳ Import from NCRDB'}
+                                    {fetchingNcrdb ? 'Syncing USGA...' : '⛳ Auto-Sync USGA Tees & Holes'}
                                 </button>
                             </div>
                         </div>
