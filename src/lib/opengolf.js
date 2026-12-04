@@ -62,6 +62,23 @@ export async function getOpenGolfCourseDetails(id) {
     return res.json();
 }
 
+function buildOpenGolfCourseUrl(ogCourse) {
+    if (ogCourse?.url) return ogCourse.url;
+    const state = ogCourse?.state ? String(ogCourse.state).trim().toUpperCase() : '';
+    const rawName = ogCourse?.course_name || ogCourse?.club_name || ogCourse?.name || '';
+    const slug = rawName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
+    if (state && slug) {
+        return `https://courses.opengolfapi.org/courses/${state}/${slug}`;
+    }
+    if (state) {
+        return `https://courses.opengolfapi.org/courses/${state}`;
+    }
+    return 'https://courses.opengolfapi.org';
+}
+
 /**
  * Map an OpenGolfAPI course detail response to PinPlaced's Course schema fields.
  */
@@ -120,7 +137,7 @@ export function mapOpenGolfToCourseData(ogCourse) {
         website: ogCourse.website || null,
         phone: ogCourse.phone || null,
         golfcoreSlug: ogCourse.id,
-        golfcoreUrl: `https://courses.opengolfapi.org/courses/${ogCourse.id}`,
+        golfcoreUrl: buildOpenGolfCourseUrl(ogCourse),
         golfcoreAppUrl: ogCourse.booking_link || null,
         golfcoreData: {
             provider: 'opengolf',

@@ -53,7 +53,8 @@ export default async function CoursesPage({ params }) {
     // Lazily enrich courses that don't yet have OpenGolfAPI metadata or historyData cached
     const courses = await Promise.all(
         rawCourses.map(async (course) => {
-            if (course.historyData && course.golfcoreData?.provider === 'opengolf') {
+            const hasBrokenUuidUrl = typeof course.golfcoreUrl === 'string' && /\/courses\/[0-9a-f-]{36}$/i.test(course.golfcoreUrl);
+            if (course.historyData && course.golfcoreData?.provider === 'opengolf' && !hasBrokenUuidUrl) {
                 return course;
             }
             try {
