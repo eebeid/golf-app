@@ -1,20 +1,20 @@
-
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
-import Image from 'next/image'; // Keep next/image for the logo
-import { Menu, X, Edit3, Flag, KeyRound, Copy, Check } from 'lucide-react'; // Add Edit3 for the Play icon
+import { Menu, X, KeyRound, Copy, ChevronDown } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
 import AuthButton from './AuthButton';
 
 export default function Navigation({ tournamentId }) {
     const [isOpen, setIsOpen] = useState(false);
+    const [openDropdown, setOpenDropdown] = useState(null);
     const [settings, setSettings] = useState(null);
     const [copiedPpid, setCopiedPpid] = useState(false);
     const pathname = usePathname();
     const { data: session } = useSession();
+    const navRef = useRef(null);
 
     const basePath = tournamentId ? `/t/${tournamentId}` : '';
     const isAdmin = settings?.isAdmin || (session?.user?.id && settings?.ownerId && session.user.id === settings.ownerId);
@@ -30,7 +30,31 @@ export default function Navigation({ tournamentId }) {
     };
 
     useEffect(() => {
-        // Fetch settings to determine page visibility and tournament name
+        setOpenDropdown(null);
+        setIsOpen(false);
+    }, [pathname]);
+
+    useEffect(() => {
+        const handleClickOutside = (e) => {
+            if (navRef.current && !navRef.current.contains(e.target)) {
+                setOpenDropdown(null);
+            }
+        };
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                setOpenDropdown(null);
+                setIsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, []);
+
+    useEffect(() => {
         const fetchUrl = tournamentId
             ? `/api/settings?tournamentId=${tournamentId}`
             : '/api/settings';
@@ -44,35 +68,80 @@ export default function Navigation({ tournamentId }) {
 
         loadSettings();
 
-        // Listen for internal settings updates across tabs/components
         const handleSettingsUpdated = () => loadSettings();
         window.addEventListener('settingsUpdated', handleSettingsUpdated);
         return () => window.removeEventListener('settingsUpdated', handleSettingsUpdated);
     }, [tournamentId, pathname]);
 
-    const allNavItems = [
-        { name: 'Enter PPID', path: '/join', visible: !tournamentId, highlight: true },
-        { name: 'Lodging', path: `${basePath}/lodging`, visible: settings?.showAccommodations !== false },
-        { name: 'Courses', path: `${basePath}/courses`, visible: settings?.showCourses !== false },
-        { name: 'Schedule', path: `${basePath}/schedule`, visible: settings?.showSchedule !== false },
-        { name: 'Activities', path: `${basePath}/activities`, visible: !!tournamentId },
-        { name: 'Restaurants', path: `${basePath}/food`, visible: settings?.showFood !== false },
-        { name: 'Prizes', path: `${basePath}/prizes`, visible: settings?.showPrizes !== false },
-        { name: 'Players', path: `${basePath}/players`, visible: settings?.showPlayers !== false },
-        { name: 'Photos', path: `${basePath}/photos`, visible: !!settings?.showPhotos },
-        { name: 'Leaderboard', path: `${basePath}/leaderboard`, visible: settings?.showLeaderboard !== false },
-        { name: 'Stats', path: `${basePath}/stats`, visible: settings?.showStats !== false },
-        { name: 'Recap', path: `${basePath}/recap`, visible: settings?.showStats !== false },
-        { name: 'Chat', path: `${basePath}/chat`, visible: settings?.showChat !== false },
-        { name: 'Scorecards', path: `${basePath}/admin/scorecards`, visible: settings?.showScorecards !== false },
-        { name: 'Enter Scores', path: isAdmin ? `${basePath}/admin/scores` : `${basePath}/play`, visible: settings?.showPlay !== false || settings?.publicScoring === true },
-        { name: 'Budget', path: `${basePath}/budget`, visible: !!tournamentId },
-        { name: 'Pricing', path: `/#pricing`, visible: !tournamentId },
-        { name: 'Settings', path: `${basePath}/admin/settings`, visible: isAdmin },
+    // Global (non-tournament) flat navigation
+    const globalNavItems = [
+        { name: 'Enter PPID', path: '/join', visible: true, highlight: true },
+        { name: 'Pricing', path: `/#pricing`, visible: true },
         { name: 'User Guide', path: `/guide`, visible: true },
-    ];
+    ].filter(item => item.visible);
 
-    const navItems = allNavItems.filter(item => item.visible);
+    // Tournament grouped navigation with sub-menus
+    const tournamentNavGroups = [
+        {
+            id: 'golf',
+            label: 'Golf',
+            items: [
+                { name: 'Leaderboard', path: `${basePath}/leaderboard`, visible: settings?.showLeaderboard !== false },
+                { name: 'Courses', path: `${basePath}/courses`, visible: settings?.showCourses !== false },
+                { name: 'Scorecards', path: `${basePath}/admin/scorecards`, visible: settings?.showScorecards !== false },
+                { name: 'Stats', path: `${basePath}/stats`, visible: settings?.showStats !== false },
+                { name: 'Recap', path: `${basePath}/recap`, visible: settings?.showStats !== false },
+                { name: 'Prizes', path: `${basePath}/prizes`, visible: settings?.showPrizes !== false },
+            ]
+        },
+        {
+            id: 'trip',
+            label: 'Trip',
+            items: [
+                { name: 'Schedule', path: `${basePath}/schedule`, visible: settings?.showSchedule !== false },
+                { name: 'Lodging', path: `${basePath}/lodging`, visible: settings?.showAccommodations !== false },
+                { name: 'Restaurants', path: `${basePath}/food`, visible: settings?.showFood !== false },
+                { name: 'Activities', path: `${basePath}/activities`, visible: !!tournamentId },
+                { name: 'Budget', path: `${basePath}/budget`, visible: !!tournamentId },
+            ]
+        },
+        {
+            id: 'social',
+            label: 'Players',
+            items: [
+                { name: 'Roster & Handicaps', path: `${basePath}/players`, visible: settings?.showPlayers !== false },
+                { name: 'Chat', path: `${basePath}/chat`, visible: settings?.showChat !== false },
+                { name: 'Photos', path: `${basePath}/photos`, visible: !!settings?.showPhotos },
+            ]
+        },
+        {
+            id: 'scores',
+            label: 'Enter Scores',
+            path: isAdmin ? `${basePath}/admin/scores` : `${basePath}/play`,
+            visible: settings?.showPlay !== false || settings?.publicScoring === true,
+            highlight: true
+        },
+        {
+            id: 'more',
+            label: isAdmin ? 'Admin' : 'Help',
+            items: [
+                { name: 'Settings', path: `${basePath}/admin/settings`, visible: isAdmin },
+                { name: 'User Guide', path: `/guide`, visible: true },
+            ]
+        }
+    ]
+        .map(group => {
+            if (group.items) {
+                const visibleItems = group.items.filter(i => i.visible);
+                return visibleItems.length > 0 ? { ...group, items: visibleItems } : null;
+            }
+            return group.visible ? group : null;
+        })
+        .filter(Boolean);
+
+    const mobileSections = tournamentId
+        ? tournamentNavGroups
+        : [{ id: 'main', label: 'Menu', items: globalNavItems }];
 
     return (
         <>
@@ -129,17 +198,21 @@ export default function Navigation({ tournamentId }) {
                 )}
             </div>
 
-            <nav className="glass-panel" style={{
-                position: 'sticky',
-                top: 20,
-                zIndex: 100,
-                margin: '20px',
-                padding: '1rem 2rem',
-                overflow: 'visible'
-            }}>
+            <nav
+                ref={navRef}
+                className="glass-panel no-hover-shift"
+                style={{
+                    position: 'sticky',
+                    top: 20,
+                    zIndex: 100,
+                    margin: '20px',
+                    padding: '0.85rem 1.75rem',
+                    overflow: 'visible'
+                }}
+            >
                 <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 0 }}>
-                    <Link href={basePath || '/'} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)', textDecoration: 'none' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', height: '64px', gap: '10px' }}>
+                    <Link href={basePath || '/'} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)', textDecoration: 'none', flexShrink: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', height: '56px', gap: '10px' }}>
                             {(() => {
                                 const hasCustomLogo = settings?.logoUrl && settings.logoUrl !== '/images/pinplaced_primary_logo_transparent.png';
                                 return (
@@ -157,7 +230,6 @@ export default function Navigation({ tournamentId }) {
                                     />
                                 );
                             })()}
-                            {/* Brand name — show only if no custom tournament logo is set */}
                             {(!settings?.logoUrl || settings?.logoUrl === '/images/pinplaced_primary_logo_transparent.png') && (
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                     <span style={{
@@ -188,22 +260,144 @@ export default function Navigation({ tournamentId }) {
                     </Link>
 
                     {/* Desktop Menu */}
-                    <ul style={{ display: 'flex', gap: '2rem', marginLeft: '3rem' }} className="desktop-menu">
-                        {navItems.map((item) => (
-                            <li key={item.path}>
-                                <Link
-                                    href={item.path}
-                                    target={item.target}
-                                    rel={item.target === '_blank' ? "noopener noreferrer" : undefined}
-                                    style={{
-                                        color: item.highlight ? 'var(--accent)' : (pathname === item.path ? 'var(--accent)' : 'var(--text-main)'),
-                                        fontWeight: item.highlight || pathname === item.path ? '600' : '400'
-                                    }}
-                                >
-                                    {item.name}
-                                </Link>
-                            </li>
-                        ))}
+                    <ul style={{ display: 'flex', gap: '1.5rem', alignItems: 'center', marginLeft: '2rem', listStyle: 'none', margin: 0, padding: 0 }} className="desktop-menu">
+                        {!tournamentId ? (
+                            globalNavItems.map((item) => (
+                                <li key={item.path}>
+                                    <Link
+                                        href={item.path}
+                                        style={{
+                                            color: item.highlight ? 'var(--accent)' : (pathname === item.path ? 'var(--accent)' : 'var(--text-main)'),
+                                            fontWeight: item.highlight || pathname === item.path ? '600' : '400',
+                                            textDecoration: 'none',
+                                            whiteSpace: 'nowrap'
+                                        }}
+                                    >
+                                        {item.name}
+                                    </Link>
+                                </li>
+                            ))
+                        ) : (
+                            tournamentNavGroups.map((group) => {
+                                if (!group.items) {
+                                    const isActive = pathname === group.path;
+                                    return (
+                                        <li key={group.id}>
+                                            <Link
+                                                href={group.path}
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    padding: group.highlight ? '6px 14px' : '6px 4px',
+                                                    borderRadius: group.highlight ? '999px' : '6px',
+                                                    background: group.highlight ? 'rgba(212, 175, 55, 0.16)' : 'transparent',
+                                                    border: group.highlight ? '1px solid rgba(212, 175, 55, 0.45)' : 'none',
+                                                    color: group.highlight || isActive ? 'var(--accent)' : 'var(--text-main)',
+                                                    fontWeight: group.highlight || isActive ? '600' : '500',
+                                                    textDecoration: 'none',
+                                                    whiteSpace: 'nowrap',
+                                                    fontSize: '0.95rem'
+                                                }}
+                                            >
+                                                {group.label}
+                                            </Link>
+                                        </li>
+                                    );
+                                }
+
+                                const isGroupActive = group.items.some(i => pathname === i.path);
+                                const isDropdownOpen = openDropdown === group.id;
+
+                                return (
+                                    <li
+                                        key={group.id}
+                                        style={{ position: 'relative' }}
+                                        onMouseEnter={() => setOpenDropdown(group.id)}
+                                        onMouseLeave={() => setOpenDropdown(prev => (prev === group.id ? null : prev))}
+                                    >
+                                        <button
+                                            type="button"
+                                            aria-expanded={isDropdownOpen}
+                                            onClick={() => setOpenDropdown(isDropdownOpen ? null : group.id)}
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '4px',
+                                                background: isDropdownOpen ? 'rgba(255,255,255,0.06)' : 'transparent',
+                                                border: 'none',
+                                                borderRadius: '6px',
+                                                padding: '6px 10px',
+                                                color: isGroupActive || isDropdownOpen ? 'var(--accent)' : 'var(--text-main)',
+                                                fontWeight: isGroupActive ? '600' : '500',
+                                                fontSize: '0.95rem',
+                                                cursor: 'pointer',
+                                                whiteSpace: 'nowrap'
+                                            }}
+                                        >
+                                            {group.label}
+                                            <ChevronDown
+                                                size={15}
+                                                style={{
+                                                    transform: isDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                                                    transition: 'transform 0.15s ease'
+                                                }}
+                                            />
+                                        </button>
+
+                                        {isDropdownOpen && (
+                                            <div
+                                                style={{
+                                                    position: 'absolute',
+                                                    top: '100%',
+                                                    left: 0,
+                                                    paddingTop: '8px',
+                                                    zIndex: 200,
+                                                    minWidth: '200px'
+                                                }}
+                                            >
+                                                <div
+                                                    style={{
+                                                        background: 'rgba(12, 26, 17, 0.97)',
+                                                        backdropFilter: 'blur(14px)',
+                                                        border: '1px solid rgba(212, 175, 55, 0.28)',
+                                                        borderRadius: '10px',
+                                                        padding: '6px',
+                                                        boxShadow: '0 12px 30px rgba(0, 0, 0, 0.55)',
+                                                        display: 'flex',
+                                                        flexDirection: 'column',
+                                                        gap: '2px'
+                                                    }}
+                                                >
+                                                    {group.items.map((item) => {
+                                                        const active = pathname === item.path;
+                                                        return (
+                                                            <Link
+                                                                key={item.path}
+                                                                href={item.path}
+                                                                onClick={() => setOpenDropdown(null)}
+                                                                style={{
+                                                                    display: 'block',
+                                                                    padding: '8px 12px',
+                                                                    borderRadius: '6px',
+                                                                    fontSize: '0.9rem',
+                                                                    color: active ? 'var(--accent)' : 'var(--text-main)',
+                                                                    background: active ? 'rgba(212, 175, 55, 0.12)' : 'transparent',
+                                                                    fontWeight: active ? '600' : '400',
+                                                                    textDecoration: 'none',
+                                                                    whiteSpace: 'nowrap'
+                                                                }}
+                                                            >
+                                                                {item.name}
+                                                            </Link>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </li>
+                                );
+                            })
+                        )}
                         <li>
                             <AuthButton />
                         </li>
@@ -212,12 +406,13 @@ export default function Navigation({ tournamentId }) {
                     {/* Mobile Menu Button */}
                     <button
                         onClick={() => setIsOpen(!isOpen)}
+                        aria-label="Toggle navigation menu"
                         style={{
                             background: 'none',
                             border: 'none',
                             color: 'var(--text-main)',
                             cursor: 'pointer',
-                            display: 'none' // Hidden by default, shown in media query via CSS
+                            display: 'none'
                         }}
                         className="mobile-btn"
                     >
@@ -235,36 +430,76 @@ export default function Navigation({ tournamentId }) {
                             right: 0,
                             marginTop: '10px',
                             padding: '1rem',
-                            display: 'grid',
-                            gridTemplateColumns: 'repeat(2, 1fr)',
-                            gap: '0.5rem',
-                            background: 'rgba(15, 33, 21, 0.92)' // 92% opacity for less transparency
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '1rem',
+                            maxHeight: '75vh',
+                            overflowY: 'auto',
+                            background: 'rgba(15, 33, 21, 0.96)'
                         }}
                     >
-                        {navItems.map((item) => (
-                            <Link
-                                key={item.path}
-                                href={item.path}
-                                target={item.target}
-                                rel={item.target === '_blank' ? "noopener noreferrer" : undefined}
-                                onClick={() => setIsOpen(false)}
-                                style={{
-                                    color: pathname === item.path ? 'var(--accent)' : 'var(--text-main)',
-                                    fontSize: '0.95rem',
-                                    padding: '0.6rem 0.2rem',
-                                    background: 'rgba(255,255,255,0.03)',
-                                    borderRadius: '8px',
-                                    textAlign: 'center',
-                                    border: pathname === item.path ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.05)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontWeight: pathname === item.path ? 'bold' : 'normal',
-                                    textDecoration: 'none'
-                                }}
-                            >
-                                {item.name}
-                            </Link>
+                        {mobileSections.map((section) => (
+                            <div key={section.id}>
+                                {section.items ? (
+                                    <>
+                                        <div style={{
+                                            fontSize: '0.72rem',
+                                            textTransform: 'uppercase',
+                                            letterSpacing: '1px',
+                                            color: 'var(--accent)',
+                                            fontWeight: '700',
+                                            marginBottom: '0.45rem',
+                                            paddingLeft: '2px'
+                                        }}>
+                                            {section.label}
+                                        </div>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem' }}>
+                                            {section.items.map((item) => (
+                                                <Link
+                                                    key={item.path}
+                                                    href={item.path}
+                                                    onClick={() => setIsOpen(false)}
+                                                    style={{
+                                                        color: pathname === item.path ? 'var(--accent)' : 'var(--text-main)',
+                                                        fontSize: '0.92rem',
+                                                        padding: '0.6rem 0.4rem',
+                                                        background: pathname === item.path ? 'rgba(212, 175, 55, 0.12)' : 'rgba(255,255,255,0.03)',
+                                                        borderRadius: '8px',
+                                                        textAlign: 'center',
+                                                        border: pathname === item.path ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.06)',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                        fontWeight: pathname === item.path ? 'bold' : 'normal',
+                                                        textDecoration: 'none'
+                                                    }}
+                                                >
+                                                    {item.name}
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    </>
+                                ) : (
+                                    <Link
+                                        href={section.path}
+                                        onClick={() => setIsOpen(false)}
+                                        style={{
+                                            color: section.highlight || pathname === section.path ? 'var(--accent)' : 'var(--text-main)',
+                                            fontSize: '0.98rem',
+                                            padding: '0.7rem',
+                                            background: section.highlight ? 'rgba(212, 175, 55, 0.14)' : 'rgba(255,255,255,0.04)',
+                                            borderRadius: '8px',
+                                            textAlign: 'center',
+                                            border: section.highlight || pathname === section.path ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
+                                            display: 'block',
+                                            fontWeight: 'bold',
+                                            textDecoration: 'none'
+                                        }}
+                                    >
+                                        {section.label}
+                                    </Link>
+                                )}
+                            </div>
                         ))}
 
                         {session && (
@@ -274,18 +509,16 @@ export default function Navigation({ tournamentId }) {
                                     signOut();
                                 }}
                                 style={{
-                                    gridColumn: '1 / -1',
                                     color: '#ff6b6b',
-                                    fontSize: '1rem',
-                                    padding: '0.6rem',
+                                    fontSize: '0.95rem',
+                                    padding: '0.65rem',
                                     background: 'rgba(255, 107, 107, 0.1)',
                                     borderRadius: '8px',
-                                    border: '1px solid rgba(255, 107, 107, 0.2)',
+                                    border: '1px solid rgba(255, 107, 107, 0.25)',
                                     textAlign: 'center',
                                     cursor: 'pointer',
                                     display: 'block',
                                     width: '100%',
-                                    marginTop: '0.5rem',
                                     fontWeight: 'bold'
                                 }}
                             >
@@ -296,6 +529,10 @@ export default function Navigation({ tournamentId }) {
                 )}
 
                 <style jsx>{`
+                .no-hover-shift,
+                .no-hover-shift:hover {
+                    transform: none !important;
+                }
                 @media(max-width: 900px) {
                     .desktop-menu, .desktop-only {
                         display: none !important;
