@@ -42,7 +42,6 @@ export default async function Home({ params }) {
 
   const showFood = settings?.showFood ?? true;
   const showAccommodations = settings?.showAccommodations ?? true;
-  const showPhotos = settings?.showPhotos ?? false;
   const showScorecards = settings?.showScorecards ?? true;
   const showChat = settings?.showChat ?? true;
   const showCourses = settings?.showCourses ?? true;
@@ -109,7 +108,6 @@ export default async function Home({ params }) {
     { title: 'Food & Menu', icon: <Utensils size={40} />, path: `${basePath}/food`, desc: 'Dining options and menus', hidden: !showFood },
     { title: 'Prizes', icon: <Award size={40} />, path: `${basePath}/prizes`, desc: 'Check out the tournament prizes', hidden: !showPrizes },
     { title: 'Players', icon: <Users size={40} />, path: `${basePath}/players`, desc: 'See who is playing', hidden: !showPlayers },
-    { title: 'Photos', icon: <Camera size={40} />, path: `${basePath}/photos`, desc: 'Upload and view gallery', hidden: !showPhotos },
     { title: 'Live Scoring', icon: <Edit3 size={40} />, path: `${basePath}/play`, desc: 'Enter scores for your group', hidden: !showPlay && !settings?.publicScoring },
     { title: 'Leaderboard', icon: <BarChart2 size={40} />, path: `${basePath}/leaderboard`, desc: 'Live scoring updates', hidden: !showLeaderboard },
     { title: 'Round Recap', icon: <Trophy size={40} />, path: `${basePath}/recap`, desc: 'Daily winners & highlights', hidden: !showStats },

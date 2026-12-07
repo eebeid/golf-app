@@ -3,7 +3,7 @@
 import { useSession, signIn } from 'next-auth/react';
 import { useState, useEffect, useRef } from 'react';
 import { useParams } from 'next/navigation';
-import { Send, User as UserIcon, Image as ImageIcon, X, Smile } from 'lucide-react';
+import { Send, User as UserIcon, Smile } from 'lucide-react';
 import Image from 'next/image';
 
 
@@ -13,8 +13,6 @@ export default function ChatPage() {
     const tournamentId = params?.tournamentId;
     const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState('');
-    const [image, setImage] = useState(null);
-    const [imagePreview, setImagePreview] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isSending, setIsSending] = useState(false);
     const [activeReactionPickerId, setActiveReactionPickerId] = useState(null);
@@ -77,27 +75,12 @@ export default function ChatPage() {
 
     const handleSendMessage = async (e) => {
         e.preventDefault();
-        if ((!newMessage.trim() && !image) || !session) return;
+        if (!newMessage.trim() || !session) return;
 
         setIsSending(true);
         try {
-            let uploadedImageUrl = null;
-
-            if (image) {
-                const photoRes = await fetch('/api/photos', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ url: image, caption: 'Shared in Chat', tournamentId })
-                });
-                if (photoRes.ok) {
-                    const photoData = await photoRes.json();
-                    uploadedImageUrl = photoData.url;
-                }
-            }
-
             const messageContent = JSON.stringify({
-                text: newMessage.trim(),
-                imageUrl: uploadedImageUrl
+                text: newMessage.trim()
             });
 
             const res = await fetch('/api/chat', {
@@ -110,8 +93,6 @@ export default function ChatPage() {
 
             if (res.ok) {
                 setNewMessage('');
-                setImage(null);
-                setImagePreview(null);
                 isAtBottomRef.current = true;
                 fetchMessages();
             }
@@ -411,42 +392,7 @@ export default function ChatPage() {
                     flexDirection: 'column',
                     gap: '0.5rem'
                 }}>
-                    {imagePreview && (
-                        <div style={{ position: 'relative', alignSelf: 'flex-start', marginBottom: '0.5rem' }}>
-                            <img src={imagePreview} style={{ height: '80px', borderRadius: '0.5rem', border: '1px solid var(--glass-border)' }} />
-                            <button
-                                type="button"
-                                onClick={() => { setImage(null); setImagePreview(null); }}
-                                style={{
-                                    position: 'absolute', top: '-10px', right: '-10px',
-                                    background: 'rgba(0,0,0,0.8)', color: 'white',
-                                    border: 'none', borderRadius: '50%', padding: '4px', cursor: 'pointer'
-                                }}
-                            >
-                                <X size={14} />
-                            </button>
-                        </div>
-                    )}
                     <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                        <label style={{ cursor: 'pointer', color: 'var(--text-muted)', padding: '0.5rem' }}>
-                            <ImageIcon size={24} />
-                            <input 
-                                type="file" 
-                                accept="image/*" 
-                                style={{ display: 'none' }} 
-                                onChange={(e) => {
-                                    const file = e.target.files[0];
-                                    if (file) {
-                                        const reader = new FileReader();
-                                        reader.onloadend = () => {
-                                            setImage(reader.result);
-                                            setImagePreview(reader.result);
-                                        };
-                                        reader.readAsDataURL(file);
-                                    }
-                                }} 
-                            />
-                        </label>
                         <input
                             type="text"
                             value={newMessage}

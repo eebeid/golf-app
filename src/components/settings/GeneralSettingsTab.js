@@ -15,7 +15,6 @@ export default function GeneralSettingsTab({ tournamentId, players, onSettingsUp
     const [showSchedule, setShowSchedule] = useState(true);
     const [showAccommodations, setShowAccommodations] = useState(false);
     const [showFood, setShowFood] = useState(false);
-    const [showPhotos, setShowPhotos] = useState(false);
     const [showLeaderboard, setShowLeaderboard] = useState(true);
     const [showPrizes, setShowPrizes] = useState(true);
     const [showChat, setShowChat] = useState(true);
@@ -49,7 +48,6 @@ export default function GeneralSettingsTab({ tournamentId, players, onSettingsUp
                 setShowSchedule(data.showSchedule ?? true);
                 setShowAccommodations(data.showAccommodations ?? false);
                 setShowFood(data.showFood ?? false);
-                setShowPhotos(data.showPhotos ?? false);
                 setShowLeaderboard(data.showLeaderboard ?? true);
                 setShowPrizes(data.showPrizes ?? true);
                 setShowChat(data.showChat ?? true);
@@ -101,7 +99,6 @@ export default function GeneralSettingsTab({ tournamentId, players, onSettingsUp
                     showSchedule,
                     showAccommodations,
                     showFood,
-                    showPhotos,
                     showLeaderboard,
                     showPrizes,
                     showChat,
@@ -495,10 +492,6 @@ export default function GeneralSettingsTab({ tournamentId, players, onSettingsUp
                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
                         <input type="checkbox" checked={showFood} onChange={(e) => setShowFood(e.target.checked)} style={{ width: '20px', height: '20px', cursor: 'pointer' }} />
                         <span>Show Restaurants / Food Page</span>
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={showPhotos} onChange={(e) => setShowPhotos(e.target.checked)} style={{ width: '20px', height: '20px', cursor: 'pointer' }} />
-                        <span>Show Photos Gallery Page</span>
                     </label>
                     <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
                         <input type="checkbox" checked={showPrizes} onChange={(e) => setShowPrizes(e.target.checked)} style={{ width: '20px', height: '20px', cursor: 'pointer' }} />

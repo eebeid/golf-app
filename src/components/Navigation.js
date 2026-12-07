@@ -111,7 +111,6 @@ export default function Navigation({ tournamentId }) {
             items: [
                 { name: 'Roster & Handicaps', path: `${basePath}/players`, visible: settings?.showPlayers !== false },
                 { name: 'Chat', path: `${basePath}/chat`, visible: settings?.showChat !== false },
-                { name: 'Photos', path: `${basePath}/photos`, visible: !!settings?.showPhotos },
             ]
         },
         {
