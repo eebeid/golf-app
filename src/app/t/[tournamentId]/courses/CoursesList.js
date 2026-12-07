@@ -19,7 +19,7 @@ export default function CoursesList({ courses, teeTimes = [] }) {
     return (
         <div className="fade-in">
             <h1 className="section-title">The Courses</h1>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2.25rem' }}>
                 {courses.length === 0 && (
                     <div className="card" style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
                         No courses selected yet. Contact the admin to setup this page in the settings.
@@ -65,20 +65,19 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                             width: '100%',
                                             borderRadius: 'var(--radius)',
                                             overflow: 'hidden',
-                                            height: '300px',
+                                            height: '240px',
+                                            position: 'relative',
                                             cursor: 'pointer'
                                         }}
                                         onClick={() => toggleCourseDetails(course.id)}
                                     >
-                                        <div style={{ position: 'relative', width: '100%', height: '200px' }}>
-                                            <Image
-                                                src={course.image}
-                                                alt={course.name}
-                                                fill
-                                                style={{ objectFit: 'cover' }}
-                                                className="hover-zoom"
-                                            />
-                                        </div>
+                                        <Image
+                                            src={course.image}
+                                            alt={course.name}
+                                            fill
+                                            style={{ objectFit: 'cover' }}
+                                            className="hover-zoom"
+                                        />
                                     </div>
                                 ) : null}
 

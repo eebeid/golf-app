@@ -6,23 +6,26 @@ import RealTimeNotifications from '@/components/RealTimeNotifications';
 import AddToHomeScreen from '@/components/AddToHomeScreen';
 import prisma from '@/lib/prisma';
 
+export const dynamic = 'force-dynamic';
+
 export async function generateMetadata({ params }) {
     const { tournamentId } = await params;
     try {
-        const settings = await prisma.settings.findFirst({
+        const tournament = await prisma.tournament.findFirst({
             where: {
-                tournament: {
-                    OR: [
-                        { id: tournamentId },
-                        { slug: tournamentId }
-                    ]
-                }
-            }
+                OR: [
+                    { id: tournamentId },
+                    { slug: tournamentId }
+                ]
+            },
+            include: { settings: true }
         });
 
+        const name = tournament?.settings?.tournamentName || tournament?.name || 'Golf Tournament App';
+
         return {
-            title: settings?.tournamentName || 'Golf Tournament App',
-            description: 'Official application for the Golf Tournament',
+            title: name,
+            description: `Official application for ${name}`,
         };
     } catch (e) {
         return {
@@ -36,9 +39,14 @@ export default async function TournamentLayout({ children, params }) {
     // In Next.js 15+, params is a Promise and must be awaited
     const { tournamentId } = await params;
 
-    const tournament = await prisma.tournament.findUnique({
+    let tournament = await prisma.tournament.findUnique({
         where: { slug: tournamentId }
     });
+    if (!tournament) {
+        tournament = await prisma.tournament.findUnique({
+            where: { id: tournamentId }
+        });
+    }
 
     const settings = tournament ? await prisma.settings.findUnique({
         where: { tournamentId: tournament.id }
@@ -66,7 +74,7 @@ export default async function TournamentLayout({ children, params }) {
                 }
             ` }} />
             <Navigation tournamentId={tournamentId} />
-            <main className="container" style={{ flex: 1, width: '100%', padding: '5px' }}>
+            <main className="container" style={{ flex: 1, width: '100%', padding: '1rem' }}>
                 {children}
             </main>
             <Footer />

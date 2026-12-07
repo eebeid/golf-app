@@ -146,8 +146,8 @@ export default function Navigation({ tournamentId }) {
     return (
         <>
             <div className="no-print" style={{
-                background: 'rgba(0, 0, 0, 0.4)',
-                padding: '12px 20px',
+                background: 'rgba(0, 0, 0, 0.45)',
+                padding: '8px 16px',
                 textAlign: 'center',
                 borderBottom: '1px solid var(--accent)',
                 position: 'relative',
@@ -157,7 +157,7 @@ export default function Navigation({ tournamentId }) {
                     fontFamily: 'var(--font-bodoni), serif',
                     margin: 0,
                     color: 'var(--accent)',
-                    fontSize: '1.8rem',
+                    fontSize: '1.55rem',
                     fontWeight: '600',
                     letterSpacing: '1px',
                     textTransform: 'uppercase'
@@ -207,7 +207,7 @@ export default function Navigation({ tournamentId }) {
                     zIndex: 100,
                     width: '100%',
                     margin: 0,
-                    padding: '0.75rem 1.75rem',
+                    padding: '0.6rem 1.5rem',
                     background: 'rgba(10, 24, 15, 0.96)',
                     backdropFilter: 'blur(16px)',
                     WebkitBackdropFilter: 'blur(16px)',
@@ -218,7 +218,7 @@ export default function Navigation({ tournamentId }) {
             >
                 <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 0 }}>
                     <Link href={basePath || '/'} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)', textDecoration: 'none', flexShrink: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', height: '56px', gap: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', height: '44px', gap: '10px' }}>
                             {(() => {
                                 const hasCustomLogo = settings?.logoUrl && settings.logoUrl !== '/images/pinplaced_primary_logo_transparent.png';
                                 return (
