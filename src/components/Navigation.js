@@ -200,13 +200,19 @@ export default function Navigation({ tournamentId }) {
 
             <nav
                 ref={navRef}
-                className="glass-panel no-hover-shift"
+                className="no-hover-shift no-print"
                 style={{
                     position: 'sticky',
-                    top: 20,
+                    top: 0,
                     zIndex: 100,
-                    margin: '20px',
-                    padding: '0.85rem 1.75rem',
+                    width: '100%',
+                    margin: 0,
+                    padding: '0.75rem 1.75rem',
+                    background: 'rgba(10, 24, 15, 0.96)',
+                    backdropFilter: 'blur(16px)',
+                    WebkitBackdropFilter: 'blur(16px)',
+                    borderBottom: '1px solid rgba(212, 175, 55, 0.32)',
+                    boxShadow: '0 6px 24px rgba(0, 0, 0, 0.45)',
                     overflow: 'visible'
                 }}
             >
@@ -357,12 +363,13 @@ export default function Navigation({ tournamentId }) {
                                             >
                                                 <div
                                                     style={{
-                                                        background: 'rgba(12, 26, 17, 0.97)',
-                                                        backdropFilter: 'blur(14px)',
-                                                        border: '1px solid rgba(212, 175, 55, 0.28)',
+                                                        background: 'rgba(10, 24, 15, 0.98)',
+                                                        backdropFilter: 'blur(16px)',
+                                                        WebkitBackdropFilter: 'blur(16px)',
+                                                        border: '1px solid rgba(212, 175, 55, 0.35)',
                                                         borderRadius: '10px',
                                                         padding: '6px',
-                                                        boxShadow: '0 12px 30px rgba(0, 0, 0, 0.55)',
+                                                        boxShadow: '0 14px 32px rgba(0, 0, 0, 0.65)',
                                                         display: 'flex',
                                                         flexDirection: 'column',
                                                         gap: '2px'
@@ -422,20 +429,24 @@ export default function Navigation({ tournamentId }) {
 
                 {isOpen && (
                     <div
-                        className="mobile-menu glass-panel"
+                        className="mobile-menu"
                         style={{
                             position: 'absolute',
                             top: '100%',
                             left: 0,
                             right: 0,
-                            marginTop: '10px',
-                            padding: '1rem',
+                            width: '100%',
+                            padding: '1rem 1.25rem',
                             display: 'flex',
                             flexDirection: 'column',
                             gap: '1rem',
                             maxHeight: '75vh',
                             overflowY: 'auto',
-                            background: 'rgba(15, 33, 21, 0.96)'
+                            background: 'rgba(10, 24, 15, 0.98)',
+                            backdropFilter: 'blur(16px)',
+                            WebkitBackdropFilter: 'blur(16px)',
+                            borderBottom: '1px solid rgba(212, 175, 55, 0.32)',
+                            boxShadow: '0 14px 32px rgba(0, 0, 0, 0.6)'
                         }}
                     >
                         {mobileSections.map((section) => (
