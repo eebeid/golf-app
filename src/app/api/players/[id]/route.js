@@ -36,7 +36,7 @@ export async function PUT(request, { params }) {
 
     const { id } = await params;
     const data = await request.json();
-    const { name, email, phone, handicapIndex, hcpRiver, hcpPlantation, hcpRNK, courseData, isManager, roomNumber, houseNumber, ghin } = data;
+    const { name, email, phone, handicapIndex, hcpRiver, hcpPlantation, hcpRNK, courseData, isManager, roomNumber, houseNumber, lodgingId, ghin } = data;
     let { imageUrl } = data;
 
     try {
@@ -71,6 +71,24 @@ export async function PUT(request, { params }) {
             imageUrl = await uploadToS3(buffer, fileName, contentType);
         }
 
+        let resolvedHouseNumber = houseNumber;
+        if (lodgingId !== undefined) {
+            await prisma.lodgingPlayer.deleteMany({ where: { playerId: id } });
+            if (lodgingId) {
+                const targetLodging = await prisma.lodging.findUnique({ where: { id: lodgingId } });
+                if (targetLodging) {
+                    await prisma.lodgingPlayer.create({
+                        data: { lodgingId: targetLodging.id, playerId: id }
+                    });
+                    if (!resolvedHouseNumber) {
+                        resolvedHouseNumber = targetLodging.name;
+                    }
+                }
+            } else {
+                resolvedHouseNumber = null;
+            }
+        }
+
         const player = await prisma.player.update({
             where: { id },
             data: {
@@ -82,7 +100,7 @@ export async function PUT(request, { params }) {
                 hcpPlantation,
                 hcpRNK,
                 roomNumber,
-                houseNumber,
+                houseNumber: resolvedHouseNumber,
                 imageUrl,
                 isManager: updatedIsManager,
                 ...(ghin !== undefined && { ghin: ghin ? String(ghin).trim() : null }),

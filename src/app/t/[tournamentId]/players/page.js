@@ -46,6 +46,16 @@ export default async function PlayersPage({ params }) {
 
     const players = await getData('players', tournament.id);
 
+    const lodgings = await prisma.lodging.findMany({
+        where: { tournamentId: tournament.id },
+        orderBy: { name: 'asc' },
+        include: {
+            players: {
+                select: { playerId: true }
+            }
+        }
+    });
+
     // Determine the active courses for this tournament
     const roundCourseIds = typeof tournament.settings?.roundCourses === 'string'
         ? JSON.parse(tournament.settings.roundCourses)
@@ -90,6 +100,7 @@ export default async function PlayersPage({ params }) {
                 tournamentSlug={tournamentId}
                 tournamentDisplayName={tournamentDisplayName}
                 activeCourses={activeCourses}
+                lodgings={lodgings}
                 isPro={tournament.owner?.isPro || false}
                 allowPlayerEdits={tournament.settings?.allowPlayerEdits || false}
                 isAdmin={isAdmin}

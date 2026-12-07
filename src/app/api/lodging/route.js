@@ -40,7 +40,7 @@ export async function POST(request) {
         }
 
         const body = await request.json();
-        const { name, address, unitNumber, url, notes, checkIn, checkOut, image, tournamentId } = body;
+        const { name, address, unitNumber, url, notes, checkIn, checkOut, image, bedrooms, tournamentId } = body;
 
         if (!name || !tournamentId) {
             return NextResponse.json({ error: "Name and Tournament ID required" }, { status: 400 });
@@ -77,7 +77,8 @@ export async function POST(request) {
                 notes: notes || null, 
                 checkIn: checkIn || null, 
                 checkOut: checkOut || null, 
-                image: image || null, 
+                image: image || null,
+                bedrooms: Array.isArray(bedrooms) ? bedrooms : null,
                 tournamentId: tournament.id 
             },
             include: {

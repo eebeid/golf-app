@@ -31,7 +31,7 @@ export async function PUT(request, { params }) {
 
         // Also update any lodging fields if provided
         const updateFields = {};
-        const allowed = ['name', 'address', 'unitNumber', 'url', 'notes', 'checkIn', 'checkOut', 'image'];
+        const allowed = ['name', 'address', 'unitNumber', 'url', 'notes', 'checkIn', 'checkOut', 'image', 'bedrooms'];
         for (const key of allowed) {
             if (key in lodgingData) updateFields[key] = lodgingData[key];
         }

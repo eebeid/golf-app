@@ -120,6 +120,7 @@ model Lodging {
   tournamentId String
   image        String?
   unitNumber   String?
+  bedrooms     Json?
   tournament   Tournament      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   players      LodgingPlayer[]
 

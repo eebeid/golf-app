@@ -1,9 +1,28 @@
 import React, { useState, useEffect } from 'react';
 
+const BED_TYPES = ['King', 'Queen', 'Twin', 'Trundle', 'Bunk'];
+
+function resizeBedrooms(count, current = []) {
+    const safeCount = Math.max(0, Math.min(20, parseInt(count, 10) || 0));
+    const list = Array.isArray(current) ? current : [];
+    const next = [];
+    for (let i = 1; i <= safeCount; i++) {
+        const existing = list.find(b => b.number === i) || list[i - 1];
+        next.push({
+            number: i,
+            beds: Array.isArray(existing?.beds) && existing.beds.length > 0 ? existing.beds : ['Queen']
+        });
+    }
+    return next;
+}
+
 export default function LodgingSettingsTab({ tournamentId, players }) {
     const [lodgings, setLodgings] = useState([]);
-    const [lodgingForm, setLodgingForm] = useState({ name: '', unitNumber: '', address: '', url: '', notes: '', image: '' });
+    const [lodgingForm, setLodgingForm] = useState({ name: '', unitNumber: '', address: '', url: '', notes: '', image: '', bedrooms: [] });
     const [savingLodging, setSavingLodging] = useState(false);
+    const [editingBedroomsId, setEditingBedroomsId] = useState(null);
+    const [draftBedrooms, setDraftBedrooms] = useState([]);
+    const [savingBedrooms, setSavingBedrooms] = useState(false);
     const [lodgingSearch, setLodgingSearch] = useState('');
     const [lodgingPlaceResults, setLodgingPlaceResults] = useState([]);
     const [searchingLodgingPlaces, setSearchingLodgingPlaces] = useState(false);
@@ -67,7 +86,7 @@ export default function LodgingSettingsTab({ tournamentId, players }) {
             if (res.ok) {
                 const newItem = await res.json();
                 setLodgings([...lodgings, newItem]);
-                setLodgingForm({ name: '', address: '', url: '', notes: '', image: '' });
+                setLodgingForm({ name: '', unitNumber: '', address: '', url: '', notes: '', image: '', bedrooms: [] });
             } else {
                 alert('Failed to save lodging');
             }
@@ -176,6 +195,97 @@ export default function LodgingSettingsTab({ tournamentId, players }) {
         } catch (e) { console.error(e); }
     };
 
+    const handleSaveExistingBedrooms = async (lodgingId) => {
+        setSavingBedrooms(true);
+        try {
+            const res = await fetch(`/api/lodging/${lodgingId}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bedrooms: draftBedrooms })
+            });
+            if (res.ok) {
+                const updated = await res.json();
+                setLodgings(lodgings.map(l => l.id === lodgingId ? updated : l));
+                setEditingBedroomsId(null);
+            } else {
+                alert('Failed to save bedrooms');
+            }
+        } catch (e) {
+            console.error(e);
+            alert('Error saving bedrooms');
+        } finally {
+            setSavingBedrooms(false);
+        }
+    };
+
+    const renderBedroomEditor = (bedrooms, onChange) => (
+        <div style={{ display: 'grid', gap: '0.6rem', marginTop: '0.75rem' }}>
+            {bedrooms.map((room, idx) => (
+                <div
+                    key={room.number}
+                    style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.55rem 0.75rem',
+                        background: 'rgba(255,255,255,0.03)',
+                        borderRadius: '6px',
+                        border: '1px solid var(--glass-border)'
+                    }}
+                >
+                    <span style={{ fontWeight: 700, color: 'var(--accent)', minWidth: '95px', fontSize: '0.88rem' }}>
+                        Bedroom {room.number}
+                    </span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.4rem', flex: 1 }}>
+                        {(room.beds || ['Queen']).map((bed, bIdx) => (
+                            <div key={bIdx} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                <select
+                                    value={bed}
+                                    onChange={(e) => {
+                                        const next = [...bedrooms];
+                                        const nextBeds = [...(next[idx].beds || [])];
+                                        nextBeds[bIdx] = e.target.value;
+                                        next[idx] = { ...next[idx], beds: nextBeds };
+                                        onChange(next);
+                                    }}
+                                    style={{ padding: '5px 8px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px', fontSize: '0.85rem' }}
+                                >
+                                    {BED_TYPES.map(bt => (
+                                        <option key={bt} value={bt}>{bt}</option>
+                                    ))}
+                                </select>
+                                {(room.beds || []).length > 1 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            const next = [...bedrooms];
+                                            next[idx] = { ...next[idx], beds: next[idx].beds.filter((_, i) => i !== bIdx) };
+                                            onChange(next);
+                                        }}
+                                        style={{ background: 'none', border: 'none', color: '#ff6b6b', cursor: 'pointer', fontSize: '0.9rem', padding: '0 2px' }}
+                                        title="Remove bed"
+                                    >×</button>
+                                )}
+                            </div>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => {
+                                const next = [...bedrooms];
+                                next[idx] = { ...next[idx], beds: [...(next[idx].beds || []), 'Twin'] };
+                                onChange(next);
+                            }}
+                            style={{ background: 'transparent', border: '1px dashed var(--glass-border)', color: 'var(--text-muted)', borderRadius: '4px', padding: '4px 8px', fontSize: '0.78rem', cursor: 'pointer' }}
+                        >
+                            + Add Bed
+                        </button>
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+
     return (
         <div className="card">
             <h2 style={{ color: 'var(--accent)', marginBottom: '1.5rem' }}>Accommodations</h2>
@@ -192,6 +302,70 @@ export default function LodgingSettingsTab({ tournamentId, players }) {
                                     {l.unitNumber && <p style={{ margin: '0.1rem 0', fontSize: '0.85rem', color: 'var(--accent)', opacity: 0.7, fontWeight: 600 }}>{l.unitNumber}</p>}
                                     <p style={{ margin: '0.2rem 0', fontSize: '0.9rem', color: 'var(--text-muted)' }}>{l.address}</p>
                                     {l.url && <a href={l.url} target="_blank" rel="noreferrer" style={{ fontSize: '0.8rem', color: 'var(--text-main)' }}>Website</a>}
+
+                                    {/* Bedrooms & Bed Types */}
+                                    <div style={{ marginTop: '0.75rem', padding: '0.6rem 0.75rem', background: 'rgba(255,255,255,0.03)', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                            <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                🛏️ Bedrooms ({Array.isArray(l.bedrooms) ? l.bedrooms.length : 0})
+                                            </span>
+                                            {editingBedroomsId === l.id ? (
+                                                <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                                                    <input
+                                                        type="number"
+                                                        min="0"
+                                                        max="20"
+                                                        value={draftBedrooms.length}
+                                                        onChange={(e) => setDraftBedrooms(resizeBedrooms(e.target.value, draftBedrooms))}
+                                                        style={{ width: '65px', padding: '4px 6px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px', fontSize: '0.82rem' }}
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSaveExistingBedrooms(l.id)}
+                                                        disabled={savingBedrooms}
+                                                        className="btn"
+                                                        style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                                                    >
+                                                        {savingBedrooms ? 'Saving...' : 'Save'}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setEditingBedroomsId(null)}
+                                                        className="btn-outline"
+                                                        style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditingBedroomsId(l.id);
+                                                        setDraftBedrooms(Array.isArray(l.bedrooms) ? l.bedrooms : []);
+                                                    }}
+                                                    className="btn-outline"
+                                                    style={{ padding: '3px 10px', fontSize: '0.78rem' }}
+                                                >
+                                                    {Array.isArray(l.bedrooms) && l.bedrooms.length > 0 ? 'Edit Bedrooms' : '+ Setup Bedrooms'}
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {editingBedroomsId === l.id ? (
+                                            renderBedroomEditor(draftBedrooms, setDraftBedrooms)
+                                        ) : (
+                                            Array.isArray(l.bedrooms) && l.bedrooms.length > 0 && (
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.5rem' }}>
+                                                    {l.bedrooms.map(br => (
+                                                        <span key={br.number} style={{ fontSize: '0.8rem', padding: '2px 8px', borderRadius: '4px', background: 'rgba(212,175,55,0.1)', border: '1px solid rgba(212,175,55,0.25)', color: 'var(--text-main)' }}>
+                                                            <strong style={{ color: 'var(--accent)' }}>#{br.number}</strong> {(br.beds || []).join(' + ')}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            )
+                                        )}
+                                    </div>
 
                                     {/* Players assigned */}
                                     <div style={{ marginTop: '0.75rem' }}>
@@ -297,6 +471,24 @@ export default function LodgingSettingsTab({ tournamentId, players }) {
                             onChange={e => setLodgingForm({ ...lodgingForm, url: e.target.value })}
                             style={{ padding: '10px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
                         />
+                        <div style={{ padding: '0.85rem', background: 'rgba(255,255,255,0.02)', borderRadius: '6px', border: '1px solid var(--glass-border)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                                <label style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--accent)' }}>
+                                    Number of Bedrooms
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="20"
+                                    value={lodgingForm.bedrooms?.length || 0}
+                                    onChange={e => setLodgingForm({ ...lodgingForm, bedrooms: resizeBedrooms(e.target.value, lodgingForm.bedrooms) })}
+                                    style={{ width: '90px', padding: '6px 10px', background: 'var(--bg-dark)', border: '1px solid var(--glass-border)', color: 'var(--text-main)', borderRadius: '4px' }}
+                                />
+                            </div>
+                            {Array.isArray(lodgingForm.bedrooms) && lodgingForm.bedrooms.length > 0 && (
+                                renderBedroomEditor(lodgingForm.bedrooms, (nextBedrooms) => setLodgingForm(prev => ({ ...prev, bedrooms: nextBedrooms })))
+                            )}
+                        </div>
                         <div>
                             <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem' }}>Image</label>
                             <input type="file" accept="image/*" onChange={e => processImage(e.target.files[0], (data) => setLodgingForm({ ...lodgingForm, image: data }))} />

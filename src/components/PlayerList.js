@@ -78,6 +78,7 @@ export default function PlayerList({
     tournamentSlug, 
     tournamentDisplayName = 'Golf Tournament',
     activeCourses = [], 
+    lodgings = [],
     isPro = false, 
     allowPlayerEdits = true, 
     isAdmin = false, 
@@ -96,6 +97,7 @@ export default function PlayerList({
         courseData: {},
         roomNumber: '',
         houseNumber: '',
+        lodgingId: '',
         imageUrl: '',
         isManager: false
     });
@@ -144,6 +146,12 @@ export default function PlayerList({
             }
         });
 
+        const matchedLodging = lodgings.find(l =>
+            (l.players || []).some(lp => lp.playerId === player.id)
+        ) || lodgings.find(l =>
+            player.houseNumber && l.name?.toLowerCase() === player.houseNumber.toLowerCase()
+        );
+
         setEditForm({
             name: player.name,
             email: player.email || '',
@@ -152,7 +160,8 @@ export default function PlayerList({
             handicapIndex: player.handicapIndex,
             courseData: defaultedCourseData,
             roomNumber: player.roomNumber || '',
-            houseNumber: player.houseNumber || '',
+            houseNumber: matchedLodging ? matchedLodging.name : (player.houseNumber || ''),
+            lodgingId: matchedLodging ? matchedLodging.id : '',
             imageUrl: player.imageUrl || '',
             isManager: !!player.isManager
         });
@@ -160,7 +169,7 @@ export default function PlayerList({
 
     const cancelEdit = () => {
         setEditingId(null);
-        setEditForm({ name: '', email: '', phone: '', ghin: '', handicapIndex: '', courseData: {}, roomNumber: '', houseNumber: '', imageUrl: '', isManager: false });
+        setEditForm({ name: '', email: '', phone: '', ghin: '', handicapIndex: '', courseData: {}, roomNumber: '', houseNumber: '', lodgingId: '', imageUrl: '', isManager: false });
     };
 
     const handleGhinLookup = async () => {
@@ -207,6 +216,7 @@ export default function PlayerList({
                     courseData: editForm.courseData,
                     roomNumber: editForm.roomNumber || null,
                     houseNumber: editForm.houseNumber || null,
+                    ...(lodgings.length > 0 && { lodgingId: editForm.lodgingId || null }),
                     imageUrl: editForm.imageUrl || null,
                     isManager: editForm.isManager
                 })
@@ -216,6 +226,7 @@ export default function PlayerList({
                 const updated = await res.json();
                 setPlayers(players.map(p => p.id === id ? updated : p));
                 setEditingId(null);
+                router.refresh();
             } else {
                 const errData = await res.json().catch(() => ({}));
                 alert(`Failed to update player: ${errData.details || res.statusText || 'Unknown error'}`);
@@ -623,29 +634,86 @@ export default function PlayerList({
                                                                 )}
                                                             </div>
                                                             <div>
-                                                                <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Room #</div>
+                                                                <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>House</div>
                                                                 {editingId === player.id ? (
-                                                                    <input
-                                                                        type="text"
-                                                                        value={editForm.roomNumber}
-                                                                        onChange={e => setEditForm(prev => ({ ...prev, roomNumber: e.target.value }))}
-                                                                        style={{ padding: '4px', marginTop: '0.5rem', background: 'var(--bg-dark)', color: 'white', border: '1px solid var(--glass-border)', borderRadius: '4px', width: '70px' }}
-                                                                    />
+                                                                    lodgings.length > 0 ? (
+                                                                        <select
+                                                                            value={editForm.lodgingId}
+                                                                            onChange={e => {
+                                                                                const nextId = e.target.value;
+                                                                                const chosen = lodgings.find(l => l.id === nextId);
+                                                                                setEditForm(prev => ({
+                                                                                    ...prev,
+                                                                                    lodgingId: nextId,
+                                                                                    houseNumber: chosen ? chosen.name : '',
+                                                                                    roomNumber: ''
+                                                                                }));
+                                                                            }}
+                                                                            style={{ padding: '4px 6px', marginTop: '0.5rem', background: 'var(--bg-dark)', color: 'white', border: '1px solid var(--glass-border)', borderRadius: '4px', minWidth: '160px', maxWidth: '220px' }}
+                                                                        >
+                                                                            <option value="">Unassigned</option>
+                                                                            {lodgings.map(l => (
+                                                                                <option key={l.id} value={l.id}>
+                                                                                    {l.name}{l.unitNumber ? ` (${l.unitNumber})` : ''}{Array.isArray(l.bedrooms) && l.bedrooms.length > 0 ? ` — ${l.bedrooms.length} BR` : ''}
+                                                                                </option>
+                                                                            ))}
+                                                                        </select>
+                                                                    ) : (
+                                                                        <input
+                                                                            type="text"
+                                                                            value={editForm.houseNumber}
+                                                                            onChange={e => setEditForm(prev => ({ ...prev, houseNumber: e.target.value }))}
+                                                                            style={{ padding: '4px', marginTop: '0.5rem', background: 'var(--bg-dark)', color: 'white', border: '1px solid var(--glass-border)', borderRadius: '4px', width: '110px' }}
+                                                                        />
+                                                                    )
                                                                 ) : (
-                                                                    <div style={{ marginTop: '0.5rem' }}>{player.roomNumber || 'N/A'}</div>
+                                                                    <div style={{ marginTop: '0.5rem' }}>
+                                                                        {(() => {
+                                                                            const linked = lodgings.find(l => (l.players || []).some(lp => lp.playerId === player.id));
+                                                                            return linked?.name || player.houseNumber || 'N/A';
+                                                                        })()}
+                                                                    </div>
                                                                 )}
                                                             </div>
                                                             <div>
-                                                                <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>House #</div>
+                                                                <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>Bedroom / Room #</div>
                                                                 {editingId === player.id ? (
-                                                                    <input
-                                                                        type="text"
-                                                                        value={editForm.houseNumber}
-                                                                        onChange={e => setEditForm(prev => ({ ...prev, houseNumber: e.target.value }))}
-                                                                        style={{ padding: '4px', marginTop: '0.5rem', background: 'var(--bg-dark)', color: 'white', border: '1px solid var(--glass-border)', borderRadius: '4px', width: '70px' }}
-                                                                    />
+                                                                    (() => {
+                                                                        const selectedHouse = lodgings.find(l => l.id === editForm.lodgingId);
+                                                                        const houseBedrooms = Array.isArray(selectedHouse?.bedrooms) ? selectedHouse.bedrooms : [];
+                                                                        if (houseBedrooms.length > 0) {
+                                                                            return (
+                                                                                <select
+                                                                                    value={editForm.roomNumber}
+                                                                                    onChange={e => setEditForm(prev => ({ ...prev, roomNumber: e.target.value }))}
+                                                                                    style={{ padding: '4px 6px', marginTop: '0.5rem', background: 'var(--bg-dark)', color: 'white', border: '1px solid var(--glass-border)', borderRadius: '4px', minWidth: '170px', maxWidth: '240px' }}
+                                                                                >
+                                                                                    <option value="">Select Bedroom...</option>
+                                                                                    {houseBedrooms.map(br => {
+                                                                                        const label = `Bedroom ${br.number} (${(br.beds || []).join(' + ')})`;
+                                                                                        const occupants = players
+                                                                                            .filter(p => p.id !== player.id && (p.houseNumber === selectedHouse.name || (selectedHouse.players || []).some(lp => lp.playerId === p.id)) && p.roomNumber === label)
+                                                                                            .map(p => p.name.split(' ')[0]);
+                                                                                        return (
+                                                                                            <option key={br.number} value={label}>
+                                                                                                {label}{occupants.length > 0 ? ` — ${occupants.join(', ')}` : ''}
+                                                                                            </option>
+                                                                                        );
+                                                                                    })}
+                                                                                </select>
+                                                                            );
+                                                                        }
+                                                                        return (
+                                                                            <input
+                                                                                type="text"
+                                                                                value={editForm.roomNumber}
+                                                                                onChange={e => setEditForm(prev => ({ ...prev, roomNumber: e.target.value }))}
+                                                                                style={{ padding: '4px', marginTop: '0.5rem', background: 'var(--bg-dark)', color: 'white', border: '1px solid var(--glass-border)', borderRadius: '4px', width: '90px' }}
+                                                                            />
+                                                                        );
+                                                                    })()
                                                                 ) : (
-                                                                    <div style={{ marginTop: '0.5rem' }}>{player.houseNumber || 'N/A'}</div>
+                                                                    <div style={{ marginTop: '0.5rem' }}>{player.roomNumber || 'N/A'}</div>
                                                                 )}
                                                             </div>
                                                             {isAdmin && (
