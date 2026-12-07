@@ -102,7 +102,7 @@ export default function Navigation({ tournamentId }) {
                 { name: 'Lodging', path: `${basePath}/lodging`, visible: settings?.showAccommodations !== false },
                 { name: 'Restaurants', path: `${basePath}/food`, visible: settings?.showFood !== false },
                 { name: 'Activities', path: `${basePath}/activities`, visible: !!tournamentId },
-                { name: 'Budget', path: `${basePath}/budget`, visible: !!tournamentId },
+                { name: 'Budget', path: `${basePath}/budget`, visible: !!tournamentId && !!isAdmin },
             ]
         },
         {

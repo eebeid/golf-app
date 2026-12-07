@@ -51,13 +51,12 @@ export default function UserGuidePage() {
                         <Flag size={24} /> 2. Managing Courses & Custom Holes
                     </h2>
                     <p style={{ color: 'var(--text-main)', lineHeight: '1.7' }}>
-                        PinPlaced supports standard <strong>9-hole</strong>, <strong>18-hole</strong>, and arbitrary <strong>custom hole counts</strong> (such as 12-hole or 13-hole executive layouts).
+                        PinPlaced connects directly to <strong>OpenGolfAPI</strong> (16,800+ US courses) and supports standard <strong>9-hole</strong>, <strong>18-hole</strong>, and <strong>custom hole counts</strong>.
                     </p>
                     <ol style={{ paddingLeft: '1.2rem', color: 'var(--text-muted)', lineHeight: '1.7' }}>
-                        <li>Go to <strong>Settings &gt; Courses</strong> and click <strong>Add Course</strong>.</li>
-                        <li><strong>Holes Count:</strong> Input the exact number of holes played (e.g. 9, 12, 18).</li>
-                        <li><strong>Tees & Ratings:</strong> Enter tee names, slope, and rating.</li>
-                        <li><strong>Hole Breakdown:</strong> Customize individual Par and Handicap Index values for every hole.</li>
+                        <li>Go to <strong>Settings &gt; Courses</strong> and search via <strong>OpenGolfAPI</strong> (or Google Places) to auto-fill tees, ratings, slopes, architect, year built, and hole pars/stroke indexes.</li>
+                        <li><strong>Course History &amp; Highlights:</strong> Courses automatically display architect &amp; established year, course history, hardest/longest hole insights, mapped hazards, and peak playing months on the <strong>Golf &gt; Courses</strong> page (editable in Settings).</li>
+                        <li><strong>Holes Count &amp; Customization:</strong> Adjust exact hole counts (e.g. 9, 12, 18) and customize individual Par and Handicap Index values anytime.</li>
                     </ol>
                 </div>
 
@@ -70,9 +69,9 @@ export default function UserGuidePage() {
                         Pairing player handicaps correctly ensures fair net scores on the leaderboard.
                     </p>
                     <ul style={{ paddingLeft: '1.2rem', color: 'var(--text-muted)', lineHeight: '1.7' }}>
-                        <li><strong>GHIN Integration:</strong> Enter a player's GHIN Number. PinPlaced automatically pulls their current handicap index and calculates their course-adjusted playing handicap.</li>
-                        <li><strong>Manual Handicaps:</strong> Input a manual index if a player does not use GHIN.</li>
-                        <li><strong>Tee Selection:</strong> Select default tee boxes per player so the app dynamically applies slope/rating adjustments.</li>
+                        <li><strong>GHIN Integration:</strong> Enter a player&apos;s GHIN Number. PinPlaced automatically pulls their current handicap index and calculates their course-adjusted playing handicap.</li>
+                        <li><strong>Sync from Past Tournaments:</strong> Use <strong>Sync Past GHIN</strong> or <strong>Sync Photos</strong> in Players or Settings to automatically pull player headshots and GHIN numbers from your previous tournaments.</li>
+                        <li><strong>Roster &amp; Managers:</strong> Player emails, phone numbers, lodging assignments, and <strong>Manager</strong> badges sync directly from Settings, with each player&apos;s handicap index displayed in parentheses.</li>
                     </ul>
                 </div>
 
@@ -127,12 +126,12 @@ export default function UserGuidePage() {
                         <Home size={24} /> 6. Trip Logistics: Lodging, Food, & Budgets
                     </h2>
                     <p style={{ color: 'var(--text-main)', lineHeight: '1.7' }}>
-                        Manage all non-golf trip details in one place:
+                        Navigate all trip and tournament sections from the grouped tournament menu (<strong>Golf</strong>, <strong>Trip</strong>, <strong>Players</strong>, <strong>Enter Scores</strong>, and <strong>Admin / Help</strong>):
                     </p>
                     <ul style={{ paddingLeft: '1.2rem', color: 'var(--text-muted)', lineHeight: '1.7' }}>
                         <li><strong>Lodging:</strong> Organize players into houses, condos, or room numbers.</li>
-                        <li><strong>Restaurants:</strong> Schedule group dinners and collect RSVPs.</li>
-                        <li><strong>Budget Tracker:</strong> Log trip expenses and player contributions to see transparent balances of who owes what.</li>
+                        <li><strong>Restaurants &amp; Activities:</strong> Schedule group dinners, non-golf outings, and collect RSVPs.</li>
+                        <li><strong>Budget Tracker (Admin Only):</strong> Tournament administrators can track trip expenses, dues, and editable amounts paid per player.</li>
                     </ul>
                 </div>
 
@@ -153,18 +152,20 @@ export default function UserGuidePage() {
                 {/* 8. Pricing & Beta Code */}
                 <div className="card" style={{ padding: '2rem' }}>
                     <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent)', marginTop: 0 }}>
-                        <Crown size={24} /> 8. Pricing Plans & Beta Tester Access
+                        <Crown size={24} /> 8. Pricing Plans & Public Beta Access
                     </h2>
                     <p style={{ color: 'var(--text-main)', lineHeight: '1.7' }}>
-                        PinPlaced offers simple, transparent tiers:
+                        PinPlaced standard plans (Free, Event Pass, and Pro Annual) are outlined below for reference. 
+                        However, <strong>during our Public Beta release, all premium features are 100% free and automatically unlocked</strong> for every user account!
                     </p>
                     <div style={{ overflowX: 'auto', margin: '1rem 0' }}>
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
                             <thead>
                                 <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)' }}>
                                     <th style={{ padding: '8px' }}>Tier</th>
-                                    <th style={{ padding: '8px' }}>Price</th>
+                                    <th style={{ padding: '8px' }}>Standard Price</th>
                                     <th style={{ padding: '8px' }}>Features</th>
+                                    <th style={{ padding: '8px' }}>Beta Status</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -172,24 +173,27 @@ export default function UserGuidePage() {
                                     <td style={{ padding: '8px', fontWeight: 'bold' }}>Free</td>
                                     <td style={{ padding: '8px' }}>$0</td>
                                     <td style={{ padding: '8px', color: 'var(--text-muted)' }}>1 event, unlimited players, scoring & budget tracking</td>
+                                    <td style={{ padding: '8px', color: 'var(--accent)', fontWeight: 'bold' }}>Unlocked (Free)</td>
                                 </tr>
                                 <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                                     <td style={{ padding: '8px', fontWeight: 'bold', color: '#60a5fa' }}>Event Pass</td>
                                     <td style={{ padding: '8px' }}>$19 one-time</td>
                                     <td style={{ padding: '8px', color: 'var(--text-muted)' }}>Unlocks printable PDFs & cart signs for 1 event</td>
+                                    <td style={{ padding: '8px', color: 'var(--accent)', fontWeight: 'bold' }}>Unlocked (Free)</td>
                                 </tr>
                                 <tr>
                                     <td style={{ padding: '8px', fontWeight: 'bold', color: 'var(--accent)' }}>Pro Annual</td>
                                     <td style={{ padding: '8px' }}>$49 / yr</td>
                                     <td style={{ padding: '8px', color: 'var(--text-muted)' }}>Unlimited events, printable PDFs, custom branding & sponsor logos</td>
+                                    <td style={{ padding: '8px', color: 'var(--accent)', fontWeight: 'bold' }}>Unlocked (Free)</td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                    <div style={{ background: 'var(--bg-dark)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--glass-border)', marginTop: '1rem' }}>
-                        <strong style={{ color: 'var(--accent)' }}>🎟️ Have a Beta Promo Code?</strong>
-                        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', margin: '0.5rem 0 0 0' }}>
-                            If you were given a beta promo code (e.g. <code>GOLF-BETA-FREE</code>), sign in, scroll to the bottom of the home pricing page, enter the code in the <strong>Beta Tester</strong> input, and click <strong>Redeem</strong> to instantly activate Pro Annual for free!
+                    <div style={{ background: 'rgba(212, 175, 55, 0.1)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--accent)', marginTop: '1rem' }}>
+                        <strong style={{ color: 'var(--accent)' }}>🚀 Welcome to the PinPlaced Public Beta!</strong>
+                        <p style={{ fontSize: '0.9rem', color: 'var(--text-main)', margin: '0.5rem 0 0 0', lineHeight: '1.6' }}>
+                            You do not need to purchase any passes or enter beta promo codes. Simply sign in, create a tournament, and enjoy unlimited tournaments, customizable branding, sponsor logos, and printable scorecard exports free of charge.
                         </p>
                     </div>
                 </div>

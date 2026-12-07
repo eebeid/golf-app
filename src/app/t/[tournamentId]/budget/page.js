@@ -1,16 +1,17 @@
 "use client";
 
 import { useState, useEffect, use } from 'react';
-import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Settings as SettingsIcon } from 'lucide-react';
 import BudgetSettingsTab from '@/components/settings/BudgetSettingsTab';
 
 export default function TournamentBudgetPage({ params }) {
     const { tournamentId } = use(params);
-    const { data: session } = useSession();
+    const router = useRouter();
     const [players, setPlayers] = useState([]);
     const [isAdmin, setIsAdmin] = useState(false);
+    const [authChecked, setAuthChecked] = useState(false);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
@@ -19,9 +20,17 @@ export default function TournamentBudgetPage({ params }) {
         fetch(`/api/settings?tournamentId=${tournamentId}`)
             .then(res => res.json())
             .then(data => {
-                if (data?.isAdmin) setIsAdmin(true);
+                const admin = Boolean(data?.isAdmin);
+                setIsAdmin(admin);
+                setAuthChecked(true);
+                if (!admin) {
+                    router.replace(`/t/${tournamentId}`);
+                }
             })
-            .catch(() => {});
+            .catch(() => {
+                setAuthChecked(true);
+                router.replace(`/t/${tournamentId}`);
+            });
 
         fetch(`/api/players?tournamentId=${tournamentId}`)
             .then(res => res.json())
@@ -30,7 +39,15 @@ export default function TournamentBudgetPage({ params }) {
             })
             .catch(err => console.error('Failed to load players:', err))
             .finally(() => setLoading(false));
-    }, [tournamentId]);
+    }, [tournamentId, router]);
+
+    if (!authChecked || !isAdmin) {
+        return (
+            <div className="container fade-in" style={{ padding: '4rem 1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                {!authChecked ? 'Checking permissions...' : 'Redirecting... Budget is currently restricted to tournament administrators.'}
+            </div>
+        );
+    }
 
     return (
         <div className="container fade-in" style={{ padding: '2rem 1rem', maxWidth: '1100px', margin: '0 auto' }}>
