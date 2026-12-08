@@ -284,49 +284,42 @@ export default function Navigation({ tournamentId }) {
                 <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 0 }}>
                     <Link href={basePath || '/'} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--accent)', textDecoration: 'none', flexShrink: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', height: '44px', gap: '10px' }}>
-                            {(() => {
-                                const hasCustomLogo = settings?.logoUrl && settings.logoUrl !== '/images/pinplaced_primary_logo_transparent.png';
-                                return (
-                                    <img
-                                        src={hasCustomLogo ? settings.logoUrl : "/images/pinplaced_app_icon_glossy.png"}
-                                        alt={settings?.tournamentName || "PinPlaced"}
-                                        style={{
-                                            width: hasCustomLogo ? 'auto' : '42px',
-                                            height: '42px',
-                                            objectFit: hasCustomLogo ? 'contain' : 'cover',
-                                            borderRadius: hasCustomLogo ? '8px' : '10px',
-                                            border: hasCustomLogo ? 'none' : '1px solid rgba(212, 175, 55, 0.35)',
-                                            boxShadow: hasCustomLogo ? 'none' : '0 4px 12px rgba(0,0,0,0.4)'
-                                        }}
-                                    />
-                                );
-                            })()}
-                            {(!settings?.logoUrl || settings?.logoUrl === '/images/pinplaced_primary_logo_transparent.png') && (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <span style={{
-                                        fontFamily: 'var(--font-bodoni), serif',
-                                        fontSize: '1.4rem',
-                                        fontWeight: '600',
-                                        letterSpacing: '-0.02em',
-                                        display: 'block'
-                                    }}>
-                                        PinPlaced
-                                    </span>
-                                    <span style={{
-                                        background: 'linear-gradient(135deg, var(--accent), #f59e0b)',
-                                        color: '#000',
-                                        fontSize: '0.65rem',
-                                        fontWeight: 800,
-                                        padding: '2px 6px',
-                                        borderRadius: '4px',
-                                        letterSpacing: '1px',
-                                        textTransform: 'uppercase',
-                                        lineHeight: 1
-                                    }}>
-                                        BETA
-                                    </span>
-                                </div>
-                            )}
+                            <img
+                                src="/images/pinplaced_app_icon_glossy.png"
+                                alt="PinPlaced"
+                                style={{
+                                    width: '42px',
+                                    height: '42px',
+                                    objectFit: 'cover',
+                                    borderRadius: '10px',
+                                    border: '1px solid rgba(212, 175, 55, 0.35)',
+                                    boxShadow: '0 4px 12px rgba(0,0,0,0.4)'
+                                }}
+                            />
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <span style={{
+                                    fontFamily: 'var(--font-bodoni), serif',
+                                    fontSize: '1.4rem',
+                                    fontWeight: '600',
+                                    letterSpacing: '-0.02em',
+                                    display: 'block'
+                                }}>
+                                    PinPlaced
+                                </span>
+                                <span style={{
+                                    background: 'linear-gradient(135deg, var(--accent), #f59e0b)',
+                                    color: '#000',
+                                    fontSize: '0.65rem',
+                                    fontWeight: 800,
+                                    padding: '2px 6px',
+                                    borderRadius: '4px',
+                                    letterSpacing: '1px',
+                                    textTransform: 'uppercase',
+                                    lineHeight: 1
+                                }}>
+                                    BETA
+                                </span>
+                            </div>
                         </div>
                     </Link>
 
