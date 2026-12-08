@@ -107,6 +107,31 @@ export default function PlayerList({
     const [isSyncingPhotos, setIsSyncingPhotos] = useState(false);
     const [isSyncingPastGhin, setIsSyncingPastGhin] = useState(false);
     const [expandedId, setExpandedId] = useState(null);
+    const [nameFilter, setNameFilter] = useState('');
+    const [indexMinFilter, setIndexMinFilter] = useState('');
+    const [indexMaxFilter, setIndexMaxFilter] = useState('');
+    const [houseFilter, setHouseFilter] = useState('');
+    const [roomFilter, setRoomFilter] = useState('');
+
+    const getPlayerHouseName = (player) => {
+        const linked = lodgings.find(l => (l.players || []).some(lp => lp.playerId === player.id));
+        return linked?.name || player.houseNumber || '';
+    };
+
+    const uniqueHouses = Array.from(new Set([
+        ...lodgings.map(l => l.name).filter(Boolean),
+        ...players.map(p => p.houseNumber).filter(Boolean)
+    ])).sort((a, b) => a.localeCompare(b));
+
+    const hasActiveFilters = Boolean(nameFilter.trim() || indexMinFilter !== '' || indexMaxFilter !== '' || houseFilter !== '' || roomFilter.trim());
+
+    const clearAllFilters = () => {
+        setNameFilter('');
+        setIndexMinFilter('');
+        setIndexMaxFilter('');
+        setHouseFilter('');
+        setRoomFilter('');
+    };
 
     const canEditPlayer = (player) => {
         if (isAdmin) return true;
@@ -274,20 +299,66 @@ export default function PlayerList({
             direction = 'descending';
         }
         setSortConfig({ key, direction });
-
-        const sorted = [...players].sort((a, b) => {
-            if (a[key] < b[key]) return direction === 'ascending' ? -1 : 1;
-            if (a[key] > b[key]) return direction === 'ascending' ? 1 : -1;
-            return 0;
-        });
-
-        setPlayers(sorted);
     };
 
     const getSortIcon = (key) => {
-        if (sortConfig.key !== key) return null;
+        if (sortConfig.key !== key) return <span style={{ opacity: 0.35, fontSize: '0.75rem', marginLeft: '4px' }}>↕</span>;
         return sortConfig.direction === 'ascending' ? <ArrowUp size={14} /> : <ArrowDown size={14} />;
     };
+
+    const displayedPlayers = [...players]
+        .filter((player) => {
+            if (nameFilter.trim()) {
+                const q = nameFilter.trim().toLowerCase();
+                if (!(player.name || '').toLowerCase().includes(q)) return false;
+            }
+            const idxVal = parseFloat(player.handicapIndex);
+            if (indexMinFilter !== '' && !isNaN(parseFloat(indexMinFilter))) {
+                if (isNaN(idxVal) || idxVal < parseFloat(indexMinFilter)) return false;
+            }
+            if (indexMaxFilter !== '' && !isNaN(parseFloat(indexMaxFilter))) {
+                if (isNaN(idxVal) || idxVal > parseFloat(indexMaxFilter)) return false;
+            }
+            const houseName = getPlayerHouseName(player);
+            if (houseFilter === '__unassigned__') {
+                if (houseName) return false;
+            } else if (houseFilter) {
+                if (houseName.toLowerCase() !== houseFilter.toLowerCase()) return false;
+            }
+            if (roomFilter.trim()) {
+                const rq = roomFilter.trim().toLowerCase();
+                if (!(player.roomNumber || '').toLowerCase().includes(rq)) return false;
+            }
+            return true;
+        })
+        .sort((a, b) => {
+            if (!sortConfig.key) return 0;
+            const dir = sortConfig.direction === 'ascending' ? 1 : -1;
+            if (sortConfig.key === 'name') {
+                return (a.name || '').localeCompare(b.name || '') * dir;
+            }
+            if (sortConfig.key === 'handicapIndex') {
+                const aVal = parseFloat(a.handicapIndex);
+                const bVal = parseFloat(b.handicapIndex);
+                const aNum = isNaN(aVal) ? 999 : aVal;
+                const bNum = isNaN(bVal) ? 999 : bVal;
+                return (aNum - bNum) * dir;
+            }
+            if (sortConfig.key === 'houseRoom') {
+                const aHouse = getPlayerHouseName(a);
+                const bHouse = getPlayerHouseName(b);
+                if (!aHouse && bHouse) return 1;
+                if (aHouse && !bHouse) return -1;
+                const hCmp = aHouse.localeCompare(bHouse);
+                if (hCmp !== 0) return hCmp * dir;
+                const aRoom = a.roomNumber || '';
+                const bRoom = b.roomNumber || '';
+                if (!aRoom && bRoom) return 1;
+                if (aRoom && !bRoom) return -1;
+                return aRoom.localeCompare(bRoom, undefined, { numeric: true }) * dir;
+            }
+            return 0;
+        });
 
     const handleRecalculate = async () => {
         if (!confirm('This will recalculate all course handicaps based on each player\'s Handicap Index and their selected Tees. Continue?')) {
@@ -486,14 +557,93 @@ export default function PlayerList({
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                     <thead>
                         <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)' }}>
-                            <th style={{ padding: '1rem', cursor: 'pointer', width: '34%' }} onClick={() => handleSort('name')}>Name {getSortIcon('name')}</th>
-                            <th style={{ padding: '1rem', cursor: 'pointer', width: '14%' }} onClick={() => handleSort('handicapIndex')}>Index {getSortIcon('handicapIndex')}</th>
-                            <th style={{ padding: '1rem', width: '34%' }}>House / Room</th>
-                            <th style={{ padding: '1rem', textAlign: 'right', width: '18%' }}>Actions</th>
+                            <th style={{ padding: '0.85rem 1rem', cursor: 'pointer', width: '32%' }} onClick={() => handleSort('name')}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>Name {getSortIcon('name')}</span>
+                            </th>
+                            <th style={{ padding: '0.85rem 1rem', cursor: 'pointer', width: '16%' }} onClick={() => handleSort('handicapIndex')}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>Index {getSortIcon('handicapIndex')}</span>
+                            </th>
+                            <th style={{ padding: '0.85rem 1rem', cursor: 'pointer', width: '36%' }} onClick={() => handleSort('houseRoom')}>
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>House / Room {getSortIcon('houseRoom')}</span>
+                            </th>
+                            <th style={{ padding: '0.85rem 1rem', textAlign: 'right', width: '16%' }}>Actions</th>
+                        </tr>
+                        <tr style={{ borderBottom: '1px solid var(--glass-border)', background: 'rgba(255,255,255,0.02)' }}>
+                            <th style={{ padding: '0.5rem 1rem' }}>
+                                <input
+                                    type="text"
+                                    value={nameFilter}
+                                    onChange={(e) => setNameFilter(e.target.value)}
+                                    placeholder="Filter name..."
+                                    style={{ width: '100%', padding: '5px 8px', fontSize: '0.82rem', background: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--glass-border)', borderRadius: '4px', fontWeight: 'normal' }}
+                                />
+                            </th>
+                            <th style={{ padding: '0.5rem 1rem' }}>
+                                <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                                    <input
+                                        type="number"
+                                        step="0.1"
+                                        value={indexMinFilter}
+                                        onChange={(e) => setIndexMinFilter(e.target.value)}
+                                        placeholder="Min"
+                                        style={{ width: '56px', padding: '5px 6px', fontSize: '0.82rem', background: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--glass-border)', borderRadius: '4px', fontWeight: 'normal' }}
+                                    />
+                                    <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>–</span>
+                                    <input
+                                        type="number"
+                                        step="0.1"
+                                        value={indexMaxFilter}
+                                        onChange={(e) => setIndexMaxFilter(e.target.value)}
+                                        placeholder="Max"
+                                        style={{ width: '56px', padding: '5px 6px', fontSize: '0.82rem', background: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--glass-border)', borderRadius: '4px', fontWeight: 'normal' }}
+                                    />
+                                </div>
+                            </th>
+                            <th style={{ padding: '0.5rem 1rem' }}>
+                                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                                    <select
+                                        value={houseFilter}
+                                        onChange={(e) => setHouseFilter(e.target.value)}
+                                        style={{ flex: 1, minWidth: '120px', padding: '5px 6px', fontSize: '0.82rem', background: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--glass-border)', borderRadius: '4px', fontWeight: 'normal' }}
+                                    >
+                                        <option value="">All Houses</option>
+                                        {uniqueHouses.map(h => (
+                                            <option key={h} value={h}>{h}</option>
+                                        ))}
+                                        <option value="__unassigned__">Unassigned</option>
+                                    </select>
+                                    <input
+                                        type="text"
+                                        value={roomFilter}
+                                        onChange={(e) => setRoomFilter(e.target.value)}
+                                        placeholder="Room / bed..."
+                                        style={{ width: '110px', padding: '5px 8px', fontSize: '0.82rem', background: 'var(--bg-dark)', color: 'var(--text-main)', border: '1px solid var(--glass-border)', borderRadius: '4px', fontWeight: 'normal' }}
+                                    />
+                                </div>
+                            </th>
+                            <th style={{ padding: '0.5rem 1rem', textAlign: 'right' }}>
+                                {hasActiveFilters && (
+                                    <button
+                                        type="button"
+                                        onClick={clearAllFilters}
+                                        className="btn-outline"
+                                        style={{ padding: '4px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
+                                    >
+                                        Clear ({displayedPlayers.length}/{players.length})
+                                    </button>
+                                )}
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
-                        {players.map((player) => (
+                        {displayedPlayers.length === 0 && (
+                            <tr>
+                                <td colSpan="4" style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+                                    No players match the current filters.
+                                </td>
+                            </tr>
+                        )}
+                        {displayedPlayers.map((player) => (
                             <Fragment key={player.id}>
                                 <tr style={{ borderBottom: '1px solid var(--glass-border)' }}>
                                     <td
