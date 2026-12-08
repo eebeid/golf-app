@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getServerSession } from "next-auth";
-import { authOptions } from "../auth/[...nextauth]/route";
+import { getSession, checkTournamentAdmin, unauthorized, forbidden } from '@/lib/apiAuth';
 
 export async function GET(request) {
     try {
@@ -19,8 +18,12 @@ export async function GET(request) {
         const messages = await prisma.message.findMany({
             where: { tournamentId: t.id },
             orderBy: { createdAt: 'desc' },
-            take: 50,
-            include: { user: true }
+            take: 100,
+            include: {
+                user: {
+                    select: { id: true, name: true, email: true, image: true }
+                }
+            }
         });
         return NextResponse.json(messages.reverse());
     } catch (error) {
@@ -31,29 +34,32 @@ export async function GET(request) {
 
 export async function POST(request) {
     try {
-        const session = await getServerSession(authOptions);
-
-        if (!session) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        const session = await getSession();
+        if (!session?.user) return unauthorized();
 
         const body = await request.json();
         const { text, tournamentId: slugOrId } = body;
 
-        if (!text) {
-            return NextResponse.json({ error: 'Text is required' }, { status: 400 });
+        if (!text || !String(text).trim()) {
+            return NextResponse.json({ error: 'Message text is required' }, { status: 400 });
         }
 
         if (!slugOrId) {
             return NextResponse.json({ error: 'tournamentId is required' }, { status: 400 });
         }
 
-        const user = await prisma.user.findUnique({
-            where: { email: session.user.email }
-        });
+        let user = null;
+        if (session.user.id) {
+            user = await prisma.user.findUnique({ where: { id: session.user.id } });
+        }
+        if (!user && session.user.email) {
+            user = await prisma.user.findFirst({
+                where: { email: { equals: session.user.email, mode: 'insensitive' } }
+            });
+        }
 
         if (!user) {
-            return NextResponse.json({ error: 'User not found' }, { status: 404 });
+            return NextResponse.json({ error: 'User account not found' }, { status: 404 });
         }
 
         let t = await prisma.tournament.findUnique({ where: { slug: slugOrId } });
@@ -62,11 +68,15 @@ export async function POST(request) {
 
         const message = await prisma.message.create({
             data: {
-                text,
+                text: String(text),
                 userId: user.id,
                 tournamentId: t.id
             },
-            include: { user: true }
+            include: {
+                user: {
+                    select: { id: true, name: true, email: true, image: true }
+                }
+            }
         });
 
         return NextResponse.json(message);
@@ -78,20 +88,45 @@ export async function POST(request) {
 
 export async function DELETE(request) {
     try {
+        const session = await getSession();
+        if (!session?.user) return unauthorized();
+
         const { searchParams } = new URL(request.url);
+        const messageId = searchParams.get('messageId');
         const slugOrId = searchParams.get('tournamentId');
 
-        if (slugOrId) {
-            let t = await prisma.tournament.findUnique({ where: { slug: slugOrId } });
-            if (!t) t = await prisma.tournament.findUnique({ where: { id: slugOrId } });
-            if (t) {
-                await prisma.message.deleteMany({ where: { tournamentId: t.id } });
-            }
-        } else {
-            // Clear ALL messages (admin use)
-            await prisma.message.deleteMany({});
+        if (messageId) {
+            const msg = await prisma.message.findUnique({
+                where: { id: messageId },
+                include: {
+                    user: { select: { id: true, email: true } },
+                    tournament: true
+                }
+            });
+            if (!msg) return NextResponse.json({ error: 'Message not found' }, { status: 404 });
+
+            const isAuthor = (msg.userId && msg.userId === session.user.id) ||
+                (msg.user?.email && session.user.email && msg.user.email.toLowerCase() === session.user.email.toLowerCase());
+            const { isAuthorized } = await checkTournamentAdmin(session, msg.tournament);
+
+            if (!isAuthor && !isAuthorized) return forbidden();
+
+            await prisma.message.delete({ where: { id: messageId } });
+            return NextResponse.json({ success: true });
         }
 
+        if (!slugOrId) {
+            return NextResponse.json({ error: 'tournamentId or messageId is required' }, { status: 400 });
+        }
+
+        let t = await prisma.tournament.findUnique({ where: { slug: slugOrId } });
+        if (!t) t = await prisma.tournament.findUnique({ where: { id: slugOrId } });
+        if (!t) return NextResponse.json({ error: 'Tournament not found' }, { status: 404 });
+
+        const { isAuthorized } = await checkTournamentAdmin(session, t);
+        if (!isAuthorized) return forbidden();
+
+        await prisma.message.deleteMany({ where: { tournamentId: t.id } });
         return NextResponse.json({ success: true });
     } catch (error) {
         console.error('Error deleting messages:', error);
