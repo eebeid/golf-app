@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Menu, X, KeyRound, Copy, ChevronDown } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
+import Pusher from 'pusher-js';
 import AuthButton from './AuthButton';
 
 export default function Navigation({ tournamentId }) {
@@ -12,6 +13,7 @@ export default function Navigation({ tournamentId }) {
     const [openDropdown, setOpenDropdown] = useState(null);
     const [settings, setSettings] = useState(null);
     const [copiedPpid, setCopiedPpid] = useState(false);
+    const [unreadChatCount, setUnreadChatCount] = useState(0);
     const pathname = usePathname();
     const { data: session } = useSession();
     const navRef = useRef(null);
@@ -72,6 +74,70 @@ export default function Navigation({ tournamentId }) {
         window.addEventListener('settingsUpdated', handleSettingsUpdated);
         return () => window.removeEventListener('settingsUpdated', handleSettingsUpdated);
     }, [tournamentId, pathname]);
+
+    useEffect(() => {
+        if (!tournamentId || settings?.showChat === false) {
+            setUnreadChatCount(0);
+            return;
+        }
+
+        const chatPath = `${basePath}/chat`;
+        const storageKey = `chat_last_read_${tournamentId}`;
+
+        if (pathname === chatPath) {
+            setUnreadChatCount(0);
+            return;
+        }
+
+        let lastRead = typeof window !== 'undefined' ? localStorage.getItem(storageKey) : null;
+        if (!lastRead && typeof window !== 'undefined') {
+            lastRead = new Date().toISOString();
+            localStorage.setItem(storageKey, lastRead);
+        }
+
+        const checkUnread = () => {
+            if (!lastRead) return;
+            fetch(`/api/chat?tournamentId=${encodeURIComponent(tournamentId)}&countOnly=1&since=${encodeURIComponent(lastRead)}`)
+                .then(res => (res.ok ? res.json() : null))
+                .then(data => {
+                    if (data && typeof data.unreadCount === 'number') {
+                        setUnreadChatCount(data.unreadCount);
+                    }
+                })
+                .catch(() => {});
+        };
+
+        checkUnread();
+
+        const handleChatRead = (e) => {
+            if (!e?.detail?.tournamentId || e.detail.tournamentId === tournamentId) {
+                setUnreadChatCount(0);
+            }
+        };
+        window.addEventListener('chatRead', handleChatRead);
+
+        let pusher = null;
+        const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY;
+        const pusherCluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
+        if (pusherKey) {
+            pusher = new Pusher(pusherKey, { cluster: pusherCluster });
+            const channel = pusher.subscribe(`tournament-${tournamentId}`);
+            channel.bind('chat:new', () => {
+                setUnreadChatCount((c) => c + 1);
+            });
+            channel.bind('chat:cleared', () => {
+                setUnreadChatCount(0);
+            });
+        }
+
+        return () => {
+            window.removeEventListener('chatRead', handleChatRead);
+            if (pusher) {
+                pusher.unsubscribe(`tournament-${tournamentId}`);
+                pusher.disconnect();
+            }
+        };
+    }, [tournamentId, basePath, pathname, settings?.showChat]);
 
     // Global (non-tournament) flat navigation
     const globalNavItems = [
@@ -340,6 +406,19 @@ export default function Navigation({ tournamentId }) {
                                             }}
                                         >
                                             {group.label}
+                                            {group.id === 'social' && unreadChatCount > 0 && (
+                                                <span
+                                                    aria-label={`${unreadChatCount} unread messages`}
+                                                    style={{
+                                                        width: '7px',
+                                                        height: '7px',
+                                                        borderRadius: '50%',
+                                                        background: 'var(--accent)',
+                                                        display: 'inline-block',
+                                                        marginLeft: '2px'
+                                                    }}
+                                                />
+                                            )}
                                             <ChevronDown
                                                 size={15}
                                                 style={{
@@ -382,7 +461,10 @@ export default function Navigation({ tournamentId }) {
                                                                 href={item.path}
                                                                 onClick={() => setOpenDropdown(null)}
                                                                 style={{
-                                                                    display: 'block',
+                                                                    display: 'flex',
+                                                                    alignItems: 'center',
+                                                                    justifyContent: 'space-between',
+                                                                    gap: '8px',
                                                                     padding: '8px 12px',
                                                                     borderRadius: '6px',
                                                                     fontSize: '0.9rem',
@@ -393,7 +475,20 @@ export default function Navigation({ tournamentId }) {
                                                                     whiteSpace: 'nowrap'
                                                                 }}
                                                             >
-                                                                {item.name}
+                                                                <span>{item.name}</span>
+                                                                {item.path === `${basePath}/chat` && unreadChatCount > 0 && (
+                                                                    <span style={{
+                                                                        background: 'var(--accent)',
+                                                                        color: '#000',
+                                                                        fontSize: '0.7rem',
+                                                                        fontWeight: 700,
+                                                                        padding: '1px 6px',
+                                                                        borderRadius: '999px',
+                                                                        lineHeight: 1.3
+                                                                    }}>
+                                                                        {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                                                                    </span>
+                                                                )}
                                                             </Link>
                                                         );
                                                     })}
@@ -480,11 +575,25 @@ export default function Navigation({ tournamentId }) {
                                                         display: 'flex',
                                                         alignItems: 'center',
                                                         justifyContent: 'center',
+                                                        gap: '6px',
                                                         fontWeight: pathname === item.path ? 'bold' : 'normal',
                                                         textDecoration: 'none'
                                                     }}
                                                 >
-                                                    {item.name}
+                                                    <span>{item.name}</span>
+                                                    {item.path === `${basePath}/chat` && unreadChatCount > 0 && (
+                                                        <span style={{
+                                                            background: 'var(--accent)',
+                                                            color: '#000',
+                                                            fontSize: '0.68rem',
+                                                            fontWeight: 700,
+                                                            padding: '1px 6px',
+                                                            borderRadius: '999px',
+                                                            lineHeight: 1.3
+                                                        }}>
+                                                            {unreadChatCount > 9 ? '9+' : unreadChatCount}
+                                                        </span>
+                                                    )}
                                                 </Link>
                                             ))}
                                         </div>

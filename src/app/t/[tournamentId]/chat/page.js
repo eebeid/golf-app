@@ -3,9 +3,64 @@
 import { useSession } from 'next-auth/react';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams } from 'next/navigation';
-import { Send, User as UserIcon, Smile, Trash2, MessageSquare } from 'lucide-react';
+import Pusher from 'pusher-js';
+import {
+    Send,
+    User as UserIcon,
+    Smile,
+    Trash2,
+    MessageSquare,
+    Pencil,
+    Check,
+    X,
+    ArrowDown
+} from 'lucide-react';
 
 const REACTION_EMOJIS = ['👍', '❤️', '😂', '🔥', '😮', '👏'];
+const URL_REGEX = /(https?:\/\/[^\s<]+)/g;
+
+function renderMessageText(text, isMe) {
+    if (!text) return null;
+    const parts = text.split(URL_REGEX);
+    return parts.map((part, i) => {
+        if (/^https?:\/\/[^\s<]+$/.test(part)) {
+            return (
+                <a
+                    key={i}
+                    href={part}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{
+                        color: isMe ? '#0a180f' : 'var(--accent)',
+                        textDecoration: 'underline',
+                        fontWeight: 500
+                    }}
+                >
+                    {part}
+                </a>
+            );
+        }
+        return <span key={i}>{part}</span>;
+    });
+}
+
+function parseMessageBody(rawText) {
+    let parsed = { text: rawText, reactions: {}, editedAt: null };
+    try {
+        const data = JSON.parse(rawText);
+        if (data && typeof data === 'object') {
+            parsed = {
+                text: data.text || '',
+                reactions: data.reactions || {},
+                editedAt: data.editedAt || null,
+                imageUrl: data.imageUrl || null
+            };
+        }
+    } catch {
+        // Plain text fallback
+    }
+    return parsed;
+}
 
 export default function ChatPage() {
     const { data: session, status } = useSession();
@@ -13,6 +68,8 @@ export default function ChatPage() {
     const tournamentId = params?.tournamentId;
 
     const [messages, setMessages] = useState([]);
+    const [hasMore, setHasMore] = useState(false);
+    const [isLoadingOlder, setIsLoadingOlder] = useState(false);
     const [newMessage, setNewMessage] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [isSending, setIsSending] = useState(false);
@@ -20,28 +77,59 @@ export default function ChatPage() {
     const [isAdmin, setIsAdmin] = useState(false);
     const [activeReactionPickerId, setActiveReactionPickerId] = useState(null);
 
+    const [editingId, setEditingId] = useState(null);
+    const [editingText, setEditingText] = useState('');
+    const [isSavingEdit, setIsSavingEdit] = useState(false);
+
+    const [showScrollButton, setShowScrollButton] = useState(false);
+    const [unreadWhileScrolled, setUnreadWhileScrolled] = useState(0);
+
     const messagesContainerRef = useRef(null);
     const isAtBottomRef = useRef(true);
+    const skipNextAutoScrollRef = useRef(false);
+
+    const markChatRead = useCallback((latestDate) => {
+        if (!tournamentId || typeof window === 'undefined') return;
+        const ts = latestDate ? new Date(latestDate).toISOString() : new Date().toISOString();
+        localStorage.setItem(`chat_last_read_${tournamentId}`, ts);
+        window.dispatchEvent(new CustomEvent('chatRead', { detail: { tournamentId } }));
+    }, [tournamentId]);
 
     const handleScroll = () => {
         if (!messagesContainerRef.current) return;
         const { scrollTop, scrollHeight, clientHeight } = messagesContainerRef.current;
-        isAtBottomRef.current = scrollHeight - clientHeight - scrollTop < 60;
+        const atBottom = scrollHeight - clientHeight - scrollTop < 60;
+        isAtBottomRef.current = atBottom;
+        setShowScrollButton(!atBottom);
+        if (atBottom) {
+            setUnreadWhileScrolled(0);
+        }
     };
 
     const scrollToBottom = () => {
         if (!messagesContainerRef.current) return;
         messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+        isAtBottomRef.current = true;
+        setShowScrollButton(false);
+        setUnreadWhileScrolled(0);
     };
 
     const fetchMessages = useCallback(async () => {
         if (!tournamentId) return;
         try {
-            const res = await fetch(`/api/chat?tournamentId=${encodeURIComponent(tournamentId)}`);
+            const res = await fetch(`/api/chat?tournamentId=${encodeURIComponent(tournamentId)}&paginated=1&limit=50`);
             if (res.ok) {
                 const data = await res.json();
-                if (Array.isArray(data)) {
+                if (data && Array.isArray(data.messages)) {
+                    setMessages(data.messages);
+                    setHasMore(Boolean(data.hasMore));
+                    const latest = data.messages[data.messages.length - 1]?.createdAt;
+                    markChatRead(latest);
+                } else if (Array.isArray(data)) {
                     setMessages(data);
+                    setHasMore(false);
+                    const latest = data[data.length - 1]?.createdAt;
+                    markChatRead(latest);
                 }
             }
         } catch (error) {
@@ -49,7 +137,39 @@ export default function ChatPage() {
         } finally {
             setIsLoading(false);
         }
-    }, [tournamentId]);
+    }, [tournamentId, markChatRead]);
+
+    const handleLoadOlder = async () => {
+        if (!tournamentId || isLoadingOlder || messages.length === 0) return;
+        const oldestId = messages[0].id;
+        const container = messagesContainerRef.current;
+        const prevScrollHeight = container ? container.scrollHeight : 0;
+
+        setIsLoadingOlder(true);
+        try {
+            const res = await fetch(
+                `/api/chat?tournamentId=${encodeURIComponent(tournamentId)}&paginated=1&limit=50&before=${encodeURIComponent(oldestId)}`
+            );
+            if (res.ok) {
+                const data = await res.json();
+                const older = Array.isArray(data.messages) ? data.messages : [];
+                if (older.length > 0) {
+                    skipNextAutoScrollRef.current = true;
+                    setMessages((prev) => [...older, ...prev]);
+                    requestAnimationFrame(() => {
+                        if (container) {
+                            container.scrollTop = container.scrollHeight - prevScrollHeight;
+                        }
+                    });
+                }
+                setHasMore(Boolean(data.hasMore));
+            }
+        } catch (error) {
+            console.error('Error loading older messages:', error);
+        } finally {
+            setIsLoadingOlder(false);
+        }
+    };
 
     useEffect(() => {
         if (!tournamentId) return;
@@ -73,11 +193,61 @@ export default function ChatPage() {
         fetchSettings();
         fetchMessages();
 
-        const interval = setInterval(fetchMessages, 5000);
-        return () => clearInterval(interval);
-    }, [tournamentId, fetchMessages]);
+        let pusher = null;
+        const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY;
+        const pusherCluster = process.env.NEXT_PUBLIC_PUSHER_CLUSTER;
+
+        if (pusherKey) {
+            pusher = new Pusher(pusherKey, { cluster: pusherCluster });
+            const channel = pusher.subscribe(`tournament-${tournamentId}`);
+
+            channel.bind('chat:new', ({ message }) => {
+                if (!message) return;
+                setMessages((prev) => {
+                    if (prev.some((m) => m.id === message.id)) return prev;
+                    return [...prev, message];
+                });
+                if (!isAtBottomRef.current) {
+                    setUnreadWhileScrolled((c) => c + 1);
+                }
+                markChatRead(message.createdAt);
+            });
+
+            channel.bind('chat:updated', ({ message }) => {
+                if (!message) return;
+                skipNextAutoScrollRef.current = true;
+                setMessages((prev) => prev.map((m) => (m.id === message.id ? message : m)));
+            });
+
+            channel.bind('chat:deleted', ({ messageId }) => {
+                if (!messageId) return;
+                skipNextAutoScrollRef.current = true;
+                setMessages((prev) => prev.filter((m) => m.id !== messageId));
+            });
+
+            channel.bind('chat:cleared', () => {
+                setMessages([]);
+                setHasMore(false);
+            });
+        }
+
+        // Fallback polling when Pusher isn't configured (or slow safety sync)
+        const interval = setInterval(fetchMessages, pusherKey ? 30000 : 5000);
+
+        return () => {
+            clearInterval(interval);
+            if (pusher) {
+                pusher.unsubscribe(`tournament-${tournamentId}`);
+                pusher.disconnect();
+            }
+        };
+    }, [tournamentId, fetchMessages, markChatRead]);
 
     useEffect(() => {
+        if (skipNextAutoScrollRef.current) {
+            skipNextAutoScrollRef.current = false;
+            return;
+        }
         if (isAtBottomRef.current) {
             scrollToBottom();
         }
@@ -108,7 +278,8 @@ export default function ChatPage() {
                 const created = await res.json();
                 setNewMessage('');
                 isAtBottomRef.current = true;
-                setMessages(prev => [...prev, created]);
+                setMessages((prev) => (prev.some((m) => m.id === created.id) ? prev : [...prev, created]));
+                markChatRead(created.createdAt);
             } else {
                 const err = await res.json().catch(() => ({}));
                 setErrorMsg(err.error || 'Failed to send message');
@@ -121,13 +292,50 @@ export default function ChatPage() {
         }
     };
 
+    const startEdit = (msg, currentText) => {
+        setEditingId(msg.id);
+        setEditingText(currentText);
+        setActiveReactionPickerId(null);
+    };
+
+    const handleSaveEdit = async (messageId) => {
+        const trimmed = editingText.trim();
+        if (!trimmed || isSavingEdit) return;
+
+        setIsSavingEdit(true);
+        setErrorMsg('');
+        try {
+            const res = await fetch('/api/chat', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messageId, text: trimmed })
+            });
+            if (res.ok) {
+                const updated = await res.json();
+                skipNextAutoScrollRef.current = true;
+                setMessages((prev) => prev.map((m) => (m.id === messageId ? updated : m)));
+                setEditingId(null);
+                setEditingText('');
+            } else {
+                const err = await res.json().catch(() => ({}));
+                setErrorMsg(err.error || 'Failed to update message');
+            }
+        } catch (error) {
+            console.error('Error updating message:', error);
+            setErrorMsg('Network error while updating message');
+        } finally {
+            setIsSavingEdit(false);
+        }
+    };
+
     const handleDeleteMessage = async (messageId) => {
         try {
             const res = await fetch(`/api/chat?messageId=${encodeURIComponent(messageId)}`, {
                 method: 'DELETE'
             });
             if (res.ok) {
-                setMessages(prev => prev.filter(m => m.id !== messageId));
+                skipNextAutoScrollRef.current = true;
+                setMessages((prev) => prev.filter((m) => m.id !== messageId));
             }
         } catch (error) {
             console.error('Error deleting message:', error);
@@ -142,6 +350,7 @@ export default function ChatPage() {
             });
             if (res.ok) {
                 setMessages([]);
+                setHasMore(false);
             }
         } catch (error) {
             console.error('Error clearing chat:', error);
@@ -158,7 +367,8 @@ export default function ChatPage() {
             });
             if (res.ok) {
                 const updatedMsg = await res.json();
-                setMessages(prev => prev.map(m => m.id === messageId ? updatedMsg : m));
+                skipNextAutoScrollRef.current = true;
+                setMessages((prev) => prev.map((m) => (m.id === messageId ? updatedMsg : m)));
                 setActiveReactionPickerId(null);
             }
         } catch (error) {
@@ -238,7 +448,8 @@ export default function ChatPage() {
                 borderRadius: '1rem',
                 background: 'rgba(10, 24, 15, 0.88)',
                 border: '1px solid rgba(212, 175, 55, 0.25)',
-                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.4)'
+                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.4)',
+                position: 'relative'
             }}>
                 {/* Header */}
                 <div style={{
@@ -282,6 +493,20 @@ export default function ChatPage() {
                         gap: '0.85rem'
                     }}
                 >
+                    {hasMore && (
+                        <div style={{ textAlign: 'center', marginBottom: '0.25rem' }}>
+                            <button
+                                type="button"
+                                onClick={handleLoadOlder}
+                                disabled={isLoadingOlder}
+                                className="btn-outline"
+                                style={{ padding: '4px 12px', fontSize: '0.78rem' }}
+                            >
+                                {isLoadingOlder ? 'Loading...' : 'Load older messages'}
+                            </button>
+                        </div>
+                    )}
+
                     {isLoading && messages.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                             Loading messages...
@@ -292,22 +517,16 @@ export default function ChatPage() {
                         </div>
                     ) : (
                         messages.map((msg, idx) => {
-                            const isMe = msg.user?.email?.toLowerCase() === session.user?.email?.toLowerCase();
+                            const isMe = Boolean(
+                                session.user?.id && (msg.userId === session.user.id || msg.user?.id === session.user.id)
+                            );
                             const showDayDivider = idx === 0 ||
                                 new Date(messages[idx - 1].createdAt).toDateString() !== new Date(msg.createdAt).toDateString();
 
-                            let parsedMsg = { text: msg.text, imageUrl: null, reactions: {} };
-                            try {
-                                const parsed = JSON.parse(msg.text);
-                                if (parsed && typeof parsed === 'object') {
-                                    parsedMsg = parsed;
-                                }
-                            } catch {
-                                // Plain text fallback
-                            }
-
+                            const parsedMsg = parseMessageBody(msg.text);
                             const senderName = msg.user?.name || 'Player';
                             const canDelete = isMe || isAdmin;
+                            const isEditing = editingId === msg.id;
 
                             return (
                                 <div key={msg.id}>
@@ -343,6 +562,9 @@ export default function ChatPage() {
                                             <span style={{ fontWeight: 500 }}>{isMe ? 'You' : senderName}</span>
                                             <span>•</span>
                                             <span>{formatTime(msg.createdAt)}</span>
+                                            {parsedMsg.editedAt && (
+                                                <span style={{ fontStyle: 'italic', opacity: 0.75 }}>(edited)</span>
+                                            )}
                                         </div>
 
                                         <div style={{
@@ -379,71 +601,146 @@ export default function ChatPage() {
                                                 )
                                             )}
 
-                                            <div style={{
-                                                padding: '0.6rem 0.9rem',
-                                                borderRadius: '1rem',
-                                                background: isMe ? 'var(--accent)' : 'rgba(255,255,255,0.09)',
-                                                color: isMe ? '#000' : 'var(--text-main)',
-                                                borderBottomRightRadius: isMe ? '0.2rem' : '1rem',
-                                                borderBottomLeftRadius: isMe ? '1rem' : '0.2rem',
-                                                wordBreak: 'break-word',
-                                                fontSize: '0.94rem',
-                                                lineHeight: '1.45'
-                                            }}>
-                                                {parsedMsg.imageUrl && (
-                                                    <img
-                                                        src={parsedMsg.imageUrl}
-                                                        alt="Shared image"
+                                            {isEditing ? (
+                                                <div style={{
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '6px',
+                                                    background: 'rgba(0,0,0,0.45)',
+                                                    border: '1px solid var(--accent)',
+                                                    borderRadius: '0.9rem',
+                                                    padding: '0.35rem 0.55rem'
+                                                }}>
+                                                    <input
+                                                        type="text"
+                                                        value={editingText}
+                                                        onChange={(e) => setEditingText(e.target.value)}
+                                                        onKeyDown={(e) => {
+                                                            if (e.key === 'Enter') handleSaveEdit(msg.id);
+                                                            if (e.key === 'Escape') {
+                                                                setEditingId(null);
+                                                                setEditingText('');
+                                                            }
+                                                        }}
+                                                        autoFocus
                                                         style={{
-                                                            maxWidth: '240px',
-                                                            borderRadius: '0.6rem',
-                                                            marginBottom: parsedMsg.text ? '0.5rem' : 0,
-                                                            display: 'block'
+                                                            background: 'transparent',
+                                                            border: 'none',
+                                                            color: 'var(--text-main)',
+                                                            fontSize: '0.92rem',
+                                                            outline: 'none',
+                                                            minWidth: '180px'
                                                         }}
                                                     />
-                                                )}
-                                                {parsedMsg.text && <span>{parsedMsg.text}</span>}
-                                            </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleSaveEdit(msg.id)}
+                                                        disabled={isSavingEdit || !editingText.trim()}
+                                                        title="Save edit"
+                                                        style={{ background: 'none', border: 'none', color: '#4ade80', cursor: 'pointer', padding: '2px', display: 'flex' }}
+                                                    >
+                                                        <Check size={16} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setEditingId(null); setEditingText(''); }}
+                                                        title="Cancel edit"
+                                                        style={{ background: 'none', border: 'none', color: '#fca5a5', cursor: 'pointer', padding: '2px', display: 'flex' }}
+                                                    >
+                                                        <X size={16} />
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div style={{
+                                                    padding: '0.6rem 0.9rem',
+                                                    borderRadius: '1rem',
+                                                    background: isMe ? 'var(--accent)' : 'rgba(255,255,255,0.09)',
+                                                    color: isMe ? '#000' : 'var(--text-main)',
+                                                    borderBottomRightRadius: isMe ? '0.2rem' : '1rem',
+                                                    borderBottomLeftRadius: isMe ? '1rem' : '0.2rem',
+                                                    wordBreak: 'break-word',
+                                                    fontSize: '0.94rem',
+                                                    lineHeight: '1.45'
+                                                }}>
+                                                    {parsedMsg.imageUrl && (
+                                                        <img
+                                                            src={parsedMsg.imageUrl}
+                                                            alt="Shared image"
+                                                            style={{
+                                                                maxWidth: '240px',
+                                                                borderRadius: '0.6rem',
+                                                                marginBottom: parsedMsg.text ? '0.5rem' : 0,
+                                                                display: 'block'
+                                                            }}
+                                                        />
+                                                    )}
+                                                    {parsedMsg.text && renderMessageText(parsedMsg.text, isMe)}
+                                                </div>
+                                            )}
 
-                                            <button
-                                                type="button"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setActiveReactionPickerId(activeReactionPickerId === msg.id ? null : msg.id);
-                                                }}
-                                                title="Add reaction"
-                                                style={{
-                                                    background: 'none',
-                                                    border: 'none',
-                                                    color: 'var(--text-muted)',
-                                                    cursor: 'pointer',
-                                                    padding: '4px',
-                                                    opacity: 0.65,
-                                                    display: 'flex',
-                                                    alignItems: 'center'
-                                                }}
-                                            >
-                                                <Smile size={15} />
-                                            </button>
+                                            {!isEditing && (
+                                                <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setActiveReactionPickerId(activeReactionPickerId === msg.id ? null : msg.id);
+                                                        }}
+                                                        title="Add reaction"
+                                                        style={{
+                                                            background: 'none',
+                                                            border: 'none',
+                                                            color: 'var(--text-muted)',
+                                                            cursor: 'pointer',
+                                                            padding: '4px',
+                                                            opacity: 0.65,
+                                                            display: 'flex',
+                                                            alignItems: 'center'
+                                                        }}
+                                                    >
+                                                        <Smile size={15} />
+                                                    </button>
 
-                                            {canDelete && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleDeleteMessage(msg.id)}
-                                                    title="Delete message"
-                                                    style={{
-                                                        background: 'none',
-                                                        border: 'none',
-                                                        color: '#ff6b6b',
-                                                        cursor: 'pointer',
-                                                        padding: '4px',
-                                                        opacity: 0.55,
-                                                        display: 'flex',
-                                                        alignItems: 'center'
-                                                    }}
-                                                >
-                                                    <Trash2 size={14} />
-                                                </button>
+                                                    {isMe && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => startEdit(msg, parsedMsg.text)}
+                                                            title="Edit message"
+                                                            style={{
+                                                                background: 'none',
+                                                                border: 'none',
+                                                                color: 'var(--text-muted)',
+                                                                cursor: 'pointer',
+                                                                padding: '4px',
+                                                                opacity: 0.55,
+                                                                display: 'flex',
+                                                                alignItems: 'center'
+                                                            }}
+                                                        >
+                                                            <Pencil size={13} />
+                                                        </button>
+                                                    )}
+
+                                                    {canDelete && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleDeleteMessage(msg.id)}
+                                                            title="Delete message"
+                                                            style={{
+                                                                background: 'none',
+                                                                border: 'none',
+                                                                color: '#ff6b6b',
+                                                                cursor: 'pointer',
+                                                                padding: '4px',
+                                                                opacity: 0.55,
+                                                                display: 'flex',
+                                                                alignItems: 'center'
+                                                            }}
+                                                        >
+                                                            <Trash2 size={14} />
+                                                        </button>
+                                                    )}
+                                                </>
                                             )}
                                         </div>
 
@@ -457,8 +754,11 @@ export default function ChatPage() {
                                                 justifyContent: isMe ? 'flex-end' : 'flex-start',
                                                 paddingLeft: isMe ? 0 : '34px'
                                             }}>
-                                                {Object.entries(parsedMsg.reactions).map(([emoji, emails]) => {
-                                                    const hasReacted = emails.includes(session.user?.email);
+                                                {Object.entries(parsedMsg.reactions).map(([emoji, reactors]) => {
+                                                    const hasReacted = Boolean(
+                                                        (session.user?.id && reactors.includes(session.user.id)) ||
+                                                        (session.user?.email && reactors.includes(session.user.email))
+                                                    );
                                                     return (
                                                         <button
                                                             key={emoji}
@@ -479,7 +779,7 @@ export default function ChatPage() {
                                                             }}
                                                         >
                                                             <span>{emoji}</span>
-                                                            <span style={{ opacity: 0.85 }}>{emails.length}</span>
+                                                            <span style={{ opacity: 0.85 }}>{reactors.length}</span>
                                                         </button>
                                                     );
                                                 })}
@@ -529,6 +829,41 @@ export default function ChatPage() {
                         })
                     )}
                 </div>
+
+                {/* Jump to Latest Floating Button */}
+                {showScrollButton && (
+                    <div style={{
+                        position: 'absolute',
+                        bottom: '76px',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        zIndex: 15
+                    }}>
+                        <button
+                            type="button"
+                            onClick={scrollToBottom}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                padding: '6px 14px',
+                                borderRadius: '999px',
+                                background: 'rgba(15, 33, 21, 0.96)',
+                                border: '1px solid var(--accent)',
+                                color: 'var(--accent)',
+                                fontSize: '0.8rem',
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                                boxShadow: '0 6px 18px rgba(0,0,0,0.45)'
+                            }}
+                        >
+                            <ArrowDown size={14} />
+                            {unreadWhileScrolled > 0
+                                ? `${unreadWhileScrolled} new message${unreadWhileScrolled > 1 ? 's' : ''}`
+                                : 'Jump to latest'}
+                        </button>
+                    </div>
+                )}
 
                 {/* Error Notice */}
                 {errorMsg && (
