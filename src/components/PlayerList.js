@@ -486,9 +486,10 @@ export default function PlayerList({
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                     <thead>
                         <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)' }}>
-                            <th style={{ padding: '1rem', cursor: 'pointer', width: '40%' }} onClick={() => handleSort('name')}>Name {getSortIcon('name')}</th>
-                            <th style={{ padding: '1rem', cursor: 'pointer', width: '30%' }} onClick={() => handleSort('handicapIndex')}>Index {getSortIcon('handicapIndex')}</th>
-                            <th style={{ padding: '1rem', textAlign: 'right', width: '30%' }}>Actions</th>
+                            <th style={{ padding: '1rem', cursor: 'pointer', width: '34%' }} onClick={() => handleSort('name')}>Name {getSortIcon('name')}</th>
+                            <th style={{ padding: '1rem', cursor: 'pointer', width: '14%' }} onClick={() => handleSort('handicapIndex')}>Index {getSortIcon('handicapIndex')}</th>
+                            <th style={{ padding: '1rem', width: '34%' }}>House / Room</th>
+                            <th style={{ padding: '1rem', textAlign: 'right', width: '18%' }}>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -539,6 +540,37 @@ export default function PlayerList({
                                             <input type="number" step="0.1" value={editForm.handicapIndex} onChange={e => setEditForm({ ...editForm, handicapIndex: e.target.value })} style={{ padding: '4px', width: '60px', background: 'var(--bg-dark)', color: 'white', border: '1px solid var(--glass-border)', borderRadius: '4px' }} />
                                         ) : (editingId === player.id ? editForm.handicapIndex : player.handicapIndex)}
                                     </td>
+                                    <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
+                                        {(() => {
+                                            const linked = lodgings.find(l => (l.players || []).some(lp => lp.playerId === player.id));
+                                            const houseDisplay = linked?.name || player.houseNumber || '';
+                                            const roomDisplay = player.roomNumber || '';
+                                            if (!houseDisplay && !roomDisplay) {
+                                                return <span style={{ color: 'var(--text-muted)' }}>—</span>;
+                                            }
+                                            return (
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', alignItems: 'center' }}>
+                                                    {houseDisplay && (
+                                                        <span style={{ color: 'var(--text-main)', fontWeight: 500 }}>
+                                                            {houseDisplay}
+                                                        </span>
+                                                    )}
+                                                    {roomDisplay && (
+                                                        <span style={{
+                                                            fontSize: '0.78rem',
+                                                            padding: '2px 8px',
+                                                            borderRadius: '999px',
+                                                            background: 'rgba(212, 175, 55, 0.12)',
+                                                            border: '1px solid rgba(212, 175, 55, 0.3)',
+                                                            color: 'var(--accent)'
+                                                        }}>
+                                                            {roomDisplay}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
+                                    </td>
                                     <td style={{ padding: '1rem', textAlign: 'right' }}>
                                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
                                             {editingId === player.id ? (
@@ -554,7 +586,7 @@ export default function PlayerList({
                                 </tr>
                                 {expandedId === player.id && (
                                     <tr style={{ background: 'rgba(212, 175, 55, 0.03)', borderBottom: '1px solid var(--glass-border)' }}>
-                                        <td colSpan="3" style={{ padding: '1rem 2rem' }}>
+                                        <td colSpan="4" style={{ padding: '1rem 2rem' }}>
                                             {(() => {
                                                 const pData = typeof player.courseData === 'string' ? JSON.parse(player.courseData || '{}') : (player.courseData || {});
                                                 const phone = player.phone || pData.phone || 'N/A';
