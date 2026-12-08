@@ -8,6 +8,7 @@ const bodoni = Bodoni_Moda({
   display: 'swap',
 });
 import Provider from '@/components/Provider';
+import GolfBallCursor from '@/components/GolfBallCursor';
 
 
 
@@ -62,6 +63,7 @@ export default function RootLayout({ children }) {
       </head>
       <body>
         <Provider>
+          <GolfBallCursor />
           {children}
         </Provider>
       </body>

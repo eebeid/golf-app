@@ -31,6 +31,24 @@ body {
   overflow-x: hidden;
 }
 
+@media (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  html.golf-cursor-active,
+  html.golf-cursor-active * {
+    cursor: none !important;
+  }
+
+  html.golf-cursor-active input,
+  html.golf-cursor-active textarea,
+  html.golf-cursor-active select,
+  html.golf-cursor-active [contenteditable="true"] {
+    cursor: text !important;
+  }
+
+  html.golf-cursor-active select {
+    cursor: pointer !important;
+  }
+}
+
 a {
   text-decoration: none;
   color: inherit;
