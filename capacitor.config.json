@@ -1,0 +1,8 @@
+{
+  "appId": "com.blueechostudios.golf",
+  "appName": "PinPlaced",
+  "webDir": "public",
+  "server": {
+    "url": "https://pinplaced.com"
+  }
+}

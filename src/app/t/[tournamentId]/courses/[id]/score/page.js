@@ -5,70 +5,84 @@ import { useRouter } from 'next/navigation';
 import { distributeHandicapStrokes, calculateStablefordPoints, getScoreType } from '@/lib/stableford';
 
 export default function CourseScorePage({ params }) {
-    const { id } = use(params);
-    const courseId = parseInt(id);
+    const { tournamentId, id: courseId } = use(params);
     const router = useRouter();
 
     const [players, setPlayers] = useState([]);
     const [selectedPlayer, setSelectedPlayer] = useState('');
     const [playerData, setPlayerData] = useState(null);
-    const [scoreData, setScoreData] = useState({}); // { hole: score }
+    const [scoreData, setScoreData] = useState({});
     const [loading, setLoading] = useState(false);
     const [strokesMap, setStrokesMap] = useState({});
-
     const [course, setCourse] = useState(null);
+    const [settings, setSettings] = useState(null);
+    const [selectedRound, setSelectedRound] = useState('1');
 
     useEffect(() => {
-        // Fetch players and course
+        // Fetch players, course, and settings together
         Promise.all([
             fetch(`/api/players?tournamentId=${tournamentId}`).then(r => r.json()),
-            fetch(`/api/courses/${courseId}`).then(r => r.json())
+            fetch(`/api/courses/${courseId}`).then(r => r.json()),
+            fetch(`/api/settings?tournamentId=${tournamentId}`).then(r => r.json()),
         ])
-            .then(([pData, cData]) => {
-                setPlayers(pData);
+            .then(([pData, cData, sData]) => {
+                if (cData && typeof cData.holes === 'string') {
+                    try { cData.holes = JSON.parse(cData.holes); } catch(e) { cData.holes = []; }
+                }
+                setPlayers(Array.isArray(pData) ? pData : []);
                 setCourse(cData);
+                setSettings(sData);
+                // Default to first round
+                if (sData?.numberOfRounds > 0) {
+                    setSelectedRound('1');
+                }
             })
             .catch(console.error);
     }, [tournamentId, courseId]);
 
     useEffect(() => {
-        // Fetch existing scores when player is selected
         if (selectedPlayer && courseId) {
-            // Get player data
             const player = players.find(p => p.id === selectedPlayer);
             setPlayerData(player);
 
-            // Calculate handicap strokes distribution
             if (player && course) {
                 let courseHandicap = 0;
-                if (player.courseData && player.courseData[courseId] && player.courseData[courseId].hcp !== undefined) {
-                    courseHandicap = player.courseData[courseId].hcp;
+                const cd = typeof player.courseData === 'string'
+                    ? JSON.parse(player.courseData || '{}')
+                    : (player.courseData || {});
+
+                if (cd[courseId]?.hcp !== undefined) {
+                    courseHandicap = cd[courseId].hcp;
                 } else {
-                    if (courseId === 1) courseHandicap = player.hcpPlantation || 0;
-                    if (courseId === 2) courseHandicap = player.hcpRiver || 0;
-                    if (courseId === 3) courseHandicap = player.hcpRNK || 0;
+                    const cName = course.name.toLowerCase();
+                    if (cName.includes('plantation')) courseHandicap = player.hcpPlantation || 0;
+                    else if (cName.includes('river')) courseHandicap = player.hcpRiver || 0;
+                    else if (cName.includes('royal') || cName.includes('rnk')) courseHandicap = player.hcpRNK || 0;
                 }
 
-                // Extract selected tee
+                // Apply round handicap percentage from settings
+                if (settings?.roundHandicaps && Array.isArray(settings.roundHandicaps)) {
+                    const pct = parseFloat(settings.roundHandicaps[parseInt(selectedRound) - 1]);
+                    if (!isNaN(pct)) courseHandicap = Math.round(courseHandicap * (pct / 100));
+                }
+
                 let selectedTee = null;
-                if (player.courseData && player.courseData[courseId] && player.courseData[courseId].tee) {
-                    const playerTeeName = player.courseData[courseId].tee;
-                    if (Array.isArray(course.tees)) {
-                        selectedTee = course.tees.find(t => t.name === playerTeeName);
-                    }
+                if (cd[courseId]?.tee && Array.isArray(course.tees)) {
+                    selectedTee = course.tees.find(t => t.name === cd[courseId].tee);
                 }
 
                 const strokes = distributeHandicapStrokes(courseHandicap, course.holes, selectedTee);
                 setStrokesMap(strokes);
             }
 
-            // Fetch existing scores
+            // Fetch existing scores for this player + course + round
             fetch(`/api/scores?courseId=${courseId}`)
                 .then(res => res.json())
                 .then(data => {
-                    const pScores = data.filter(s => s.playerId === selectedPlayer);
+                    const roundNum = parseInt(selectedRound);
+                    const pScores = data.filter(s => s.playerId === selectedPlayer && s.round === roundNum);
                     const map = {};
-                    pScores.forEach(s => map[s.hole] = s.score);
+                    pScores.forEach(s => { map[s.hole] = s.score; });
                     setScoreData(map);
                 })
                 .catch(console.error);
@@ -77,14 +91,14 @@ export default function CourseScorePage({ params }) {
             setStrokesMap({});
             setPlayerData(null);
         }
-    }, [selectedPlayer, courseId, players, course]);
+    }, [selectedPlayer, courseId, players, course, selectedRound, settings]);
 
     const handleScoreChange = (hole, val) => {
         setScoreData(prev => ({ ...prev, [hole]: val }));
     };
 
     const submitScores = async () => {
-        if (!selectedPlayer) return alert("Select a player!");
+        if (!selectedPlayer) return alert("Select a player first!");
         setLoading(true);
 
         try {
@@ -95,25 +109,30 @@ export default function CourseScorePage({ params }) {
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         playerId: selectedPlayer,
-                        hole,
-                        score,
-                        courseId
+                        hole: parseInt(hole),
+                        score: parseInt(score),
+                        courseId,
+                        round: parseInt(selectedRound),
                     })
                 });
             }).filter(Boolean);
 
-            await Promise.all(promises);
-            alert("Scores saved!");
-            router.refresh();
+            const results = await Promise.all(promises);
+            const failed = results.filter(r => !r.ok);
+            if (failed.length > 0) {
+                alert(`${failed.length} score(s) failed to save. Please retry.`);
+            } else {
+                alert("Scores saved! ✅");
+                router.refresh();
+            }
         } catch (e) {
             console.error(e);
-            alert("Error saving scores");
+            alert("Error saving scores. Please try again.");
         } finally {
             setLoading(false);
         }
     };
 
-    // Calculate total Stableford points
     const calculateTotalPoints = () => {
         let total = 0;
         course?.holes.forEach(hole => {
@@ -128,40 +147,71 @@ export default function CourseScorePage({ params }) {
     };
 
     const getScoreColor = (scoreToPar) => {
-        if (scoreToPar <= -2) return '#FFD700'; // Gold for eagle or better
-        if (scoreToPar === -1) return '#4CAF50'; // Green for birdie
-        if (scoreToPar === 0) return '#2196F3'; // Blue for par
-        if (scoreToPar === 1) return '#FF9800'; // Orange for bogey
-        return '#f44336'; // Red for double bogey or worse
+        if (scoreToPar <= -2) return '#FFD700';
+        if (scoreToPar === -1) return '#4CAF50';
+        if (scoreToPar === 0) return '#2196F3';
+        if (scoreToPar === 1) return '#FF9800';
+        return '#f44336';
     };
 
     if (!course) {
-        return <div className="fade-in"><h1>Course not found</h1></div>;
+        return <div className="fade-in" style={{ textAlign: 'center', padding: '4rem' }}><p>Loading scorecard...</p></div>;
     }
 
     const totalPoints = calculateTotalPoints();
+    const numberOfRounds = settings?.numberOfRounds || 1;
+    const roundOptions = Array.from({ length: numberOfRounds }, (_, i) => i + 1);
 
     return (
         <div className="fade-in">
-            <h1 className="section-title">{course.name} - Enter Scores</h1>
+            <h1 className="section-title">{course.name} — Enter Scores</h1>
             <p style={{ color: 'var(--text-muted)', marginBottom: '2rem' }}>
                 Stableford Scoring: Birdie=3pts, Par=2pts, Bogey=1pt
             </p>
 
             <div className="card">
+                {/* Round Selector */}
+                {numberOfRounds > 1 && (
+                    <div style={{ marginBottom: '1.5rem' }}>
+                        <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Round:</label>
+                        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                            {roundOptions.map(r => (
+                                <button
+                                    key={r}
+                                    onClick={() => setSelectedRound(String(r))}
+                                    style={{
+                                        padding: '8px 20px',
+                                        borderRadius: 'var(--radius)',
+                                        border: selectedRound === String(r) ? '2px solid var(--accent)' : '1px solid var(--glass-border)',
+                                        background: selectedRound === String(r) ? 'rgba(212,175,55,0.15)' : 'var(--bg-dark)',
+                                        color: selectedRound === String(r) ? 'var(--accent)' : 'var(--text-muted)',
+                                        cursor: 'pointer',
+                                        fontWeight: selectedRound === String(r) ? 'bold' : 'normal',
+                                        transition: 'all 0.15s',
+                                    }}
+                                >
+                                    Round {r}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {/* Player Selector */}
                 <div style={{ marginBottom: '2rem' }}>
-                    <label>Select Player:</label>
+                    <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-muted)' }}>Select Player:</label>
                     <select
                         value={selectedPlayer}
                         onChange={e => setSelectedPlayer(e.target.value)}
                         style={{
                             width: '100%',
                             padding: '10px',
-                            marginTop: '10px',
+                            marginTop: '4px',
                             borderRadius: 'var(--radius)',
                             background: 'var(--bg-dark)',
                             color: 'var(--text-main)',
-                            border: '1px solid var(--glass-border)'
+                            border: '1px solid var(--glass-border)',
+                            fontSize: '1rem',
                         }}
                     >
                         <option value="">-- Choose Player --</option>
@@ -181,10 +231,17 @@ export default function CourseScorePage({ params }) {
                             <div>
                                 <strong>{playerData.name}</strong>
                                 <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
-                                    Course Handicap: {
-                                        playerData.courseData && playerData.courseData[courseId] && playerData.courseData[courseId].hcp !== undefined
-                                            ? playerData.courseData[courseId].hcp
-                                            : courseId === 1 ? playerData.hcpPlantation : courseId === 2 ? playerData.hcpRiver : playerData.hcpRNK
+                                    Round {selectedRound} · Course Handicap: {
+                                        (() => {
+                                            const cd = typeof playerData.courseData === 'string'
+                                                ? JSON.parse(playerData.courseData || '{}')
+                                                : (playerData.courseData || {});
+                                            if (cd[courseId]?.hcp !== undefined) return cd[courseId].hcp;
+                                            const cName = course.name.toLowerCase();
+                                            if (cName.includes('plantation')) return playerData.hcpPlantation;
+                                            if (cName.includes('river')) return playerData.hcpRiver;
+                                            return playerData.hcpRNK;
+                                        })()
                                     }
                                 </div>
                             </div>
@@ -240,7 +297,9 @@ export default function CourseScorePage({ params }) {
                                                 )}
                                                 <input
                                                     type="number"
+                                                    inputMode="numeric"
                                                     min="1"
+                                                    max="20"
                                                     style={{
                                                         width: '60px',
                                                         padding: '6px',
@@ -248,7 +307,8 @@ export default function CourseScorePage({ params }) {
                                                         borderRadius: '4px',
                                                         border: '1px solid var(--glass-border)',
                                                         background: 'var(--bg-dark)',
-                                                        color: 'var(--text-main)'
+                                                        color: 'var(--text-main)',
+                                                        fontSize: '1rem',
                                                     }}
                                                     value={scoreData[hole.number] || ''}
                                                     onChange={e => handleScoreChange(hole.number, e.target.value)}
@@ -288,7 +348,7 @@ export default function CourseScorePage({ params }) {
                     style={{ width: '100%', marginTop: '2rem' }}
                     disabled={loading || !selectedPlayer}
                 >
-                    {loading ? 'Saving...' : 'Save Round'}
+                    {loading ? 'Saving...' : `Save Round ${selectedRound} Scores`}
                 </button>
             </div>
         </div>

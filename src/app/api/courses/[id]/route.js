@@ -6,6 +6,8 @@ export async function GET(request, { params }) {
     try {
         const course = await prisma.course.findUnique({ where: { id: String(id) } });
         if (!course) return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+        if (typeof course.holes === 'string') { try { course.holes = JSON.parse(course.holes); } catch(e) {} }
+        if (typeof course.tees === 'string') { try { course.tees = JSON.parse(course.tees); } catch(e) {} }
         return NextResponse.json(course);
     } catch (error) {
         console.error('Error fetching course:', error);

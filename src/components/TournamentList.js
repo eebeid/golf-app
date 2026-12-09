@@ -13,24 +13,31 @@ export default function TournamentList({ initialTournaments, participantTourname
     const [deletingId, setDeletingId] = useState(null);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
     const [creatingNew, setCreatingNew] = useState(false);
+    const [showCreateModal, setShowCreateModal] = useState(false);
+    const [newTournamentName, setNewTournamentName] = useState('');
     const router = useRouter();
 
-    const handleCreateClick = async () => {
+    const handleCreateClick = () => {
         if (!session) { signIn('google'); return; }
-        if (!isPro && tournaments.length >= 1) { setShowUpgradeModal(true); return; }
+        setNewTournamentName('New Tournament');
+        setShowCreateModal(true);
+    };
 
-        // Create a stub tournament immediately to get the slug, then open the wizard
+    const handleConfirmCreate = async (e) => {
+        e.preventDefault();
+        if (!newTournamentName.trim()) return;
         setCreatingNew(true);
+        setShowCreateModal(false);
         try {
             const res = await fetch('/api/tournaments', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: 'New Tournament' }),
+                body: JSON.stringify({ name: newTournamentName.trim() }),
             });
             if (res.ok) {
                 const t = await res.json();
                 setTournaments(prev => [t, ...prev]);
-                // Redirect directly to admin settings instead of wizard
+                // Redirect directly to admin settings
                 router.push(`/t/${t.slug}/admin/settings`);
             } else {
                 alert('Failed to create tournament. Please try again.');
@@ -96,7 +103,7 @@ export default function TournamentList({ initialTournaments, participantTourname
                     </button>
                 )}
                 <div>
-                    <h2 style={{ fontSize: '1.4rem', color: 'var(--accent)', marginBottom: '0.5rem', paddingRight: '2.5rem' }}>{t.name}</h2>
+                    <h2 style={{ fontSize: '1.4rem', color: 'var(--accent)', marginBottom: '0.5rem', paddingRight: '2.5rem' }}>{t.settings?.tournamentName || t.name}</h2>
                     <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                         Created: {new Date(t.createdAt).toLocaleDateString()}
                         {t.ownerId && session?.user?.id === t.ownerId && (
@@ -114,6 +121,62 @@ export default function TournamentList({ initialTournaments, participantTourname
     return (
         <div>
             <UpgradeModal isOpen={showUpgradeModal} onClose={() => setShowUpgradeModal(false)} />
+
+            {showCreateModal && (
+                <div style={{
+                    position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+                    background: 'rgba(0, 0, 0, 0.8)', backdropFilter: 'blur(8px)',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    zIndex: 9999, padding: '20px'
+                }}>
+                    <form onSubmit={handleConfirmCreate} className="card" style={{
+                        maxWidth: '450px', width: '100%', padding: '2rem',
+                        border: '1px solid var(--accent)', display: 'flex', flexDirection: 'column', gap: '1.5rem',
+                        background: 'linear-gradient(145deg, var(--bg-card), var(--bg-dark))'
+                    }}>
+                        <h2 style={{ color: 'var(--accent)', margin: 0, fontSize: '1.5rem', fontFamily: 'var(--font-bodoni), serif' }}>Create New Tournament</h2>
+                        
+                        <div>
+                            <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>Tournament Name</label>
+                            <input
+                                type="text"
+                                value={newTournamentName}
+                                onChange={(e) => setNewTournamentName(e.target.value)}
+                                placeholder="Enter tournament name"
+                                autoFocus
+                                required
+                                style={{
+                                    width: '100%',
+                                    padding: '10px',
+                                    borderRadius: 'var(--radius)',
+                                    border: '1px solid var(--glass-border)',
+                                    background: 'var(--bg-dark)',
+                                    color: 'var(--text-main)',
+                                    fontSize: '1rem'
+                                }}
+                            />
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '1rem' }}>
+                            <button
+                                type="button"
+                                onClick={() => setShowCreateModal(false)}
+                                className="btn-outline"
+                                style={{ flex: 1, padding: '10px' }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="submit"
+                                className="btn"
+                                style={{ flex: 1, padding: '10px' }}
+                            >
+                                Create
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
 
             {session && (
                 <div style={{ marginBottom: '1rem' }}>

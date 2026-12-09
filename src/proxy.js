@@ -22,7 +22,6 @@ export default async function middleware(req) {
         pathname.includes('/admin') ||
         pathname.includes('/super-admin') ||
         pathname.includes('/account');
-
     if (isProtected) {
         // NextAuth v4 database-session cookie name
         const useSecureCookies = process.env.NODE_ENV === 'production';

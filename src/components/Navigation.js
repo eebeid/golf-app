@@ -8,6 +8,7 @@ import { useSession, signOut } from 'next-auth/react';
 import Pusher from 'pusher-js';
 import AuthButton from './AuthButton';
 import { isNativeIOS } from '@/lib/platform';
+import { shareOrCopy, triggerHaptic } from '@/lib/native';
 
 export default function Navigation({ tournamentId }) {
     const [isOpen, setIsOpen] = useState(false);
@@ -27,14 +28,21 @@ export default function Navigation({ tournamentId }) {
     const basePath = tournamentId ? `/t/${tournamentId}` : '';
     const isAdmin = settings?.isAdmin || (session?.user?.id && settings?.ownerId && session.user.id === settings.ownerId);
 
-    const handleCopyPPID = (e) => {
+    const handleCopyPPID = async (e) => {
         e?.stopPropagation?.();
         if (!settings?.ppid) return;
         const origin = typeof window !== 'undefined' ? window.location.origin : 'https://pinplaced.com';
         const inviteUrl = `${origin}/join/${settings.ppid}`;
-        navigator.clipboard.writeText(inviteUrl);
-        setCopiedPpid(true);
-        setTimeout(() => setCopiedPpid(false), 2500);
+        triggerHaptic('light');
+        const result = await shareOrCopy({
+            title: settings?.tournamentName || 'PinPlaced Tournament',
+            text: `Join our golf tournament on PinPlaced with PPID ${settings.ppid}:`,
+            url: inviteUrl
+        });
+        if (result === 'copied') {
+            setCopiedPpid(true);
+            setTimeout(() => setCopiedPpid(false), 2500);
+        }
     };
 
     useEffect(() => {

@@ -18,6 +18,18 @@ export async function GET(request) {
             },
             orderBy: { time: 'asc' }
         });
+        
+        teeTimes.forEach(t => {
+            if (typeof t.players === 'string') {
+                try { t.players = JSON.parse(t.players); } catch(e) { t.players = []; }
+            }
+            if (Array.isArray(t.players)) {
+                t.players = t.players.map(p => (typeof p === 'object' && p !== null && p.id) ? p.id : p);
+            } else {
+                t.players = [];
+            }
+        });
+
         return NextResponse.json(teeTimes);
     } catch (error) {
         console.error('Error fetching schedule:', error);

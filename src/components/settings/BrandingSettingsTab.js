@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import UpgradeModal from '../UpgradeModal';
 import { Trash2, Lock, Plus } from 'lucide-react';
 
-export default function BrandingSettingsTab({ tournamentId }) {
+export default function BrandingSettingsTab({ tournamentId, onSettingsUpdated }) {
     const [tournamentName, setTournamentName] = useState('');
     const [logoUrl, setLogoUrl] = useState('');
     const [backgroundColor, setBackgroundColor] = useState('#0a1a0f');
@@ -10,7 +10,7 @@ export default function BrandingSettingsTab({ tournamentId }) {
     const [savingBranding, setSavingBranding] = useState(false);
     const [brandingMessage, setBrandingMessage] = useState('');
 
-    const [isPro, setIsPro] = useState(false);
+    const [isPro, setIsPro] = useState(true);
     const [sponsorLogos, setSponsorLogos] = useState([]);
     const [showUpgradeModal, setShowUpgradeModal] = useState(false);
 
@@ -29,7 +29,7 @@ export default function BrandingSettingsTab({ tournamentId }) {
                 setLogoUrl(data.logoUrl || '');
                 setLogoPreview(data.logoUrl || null);
                 setBackgroundColor(data.backgroundColor || '#0a1a0f');
-                setIsPro(data.isPro || false);
+                setIsPro(data.isPro !== undefined ? data.isPro : true);
                 setSponsorLogos(Array.isArray(data.sponsorLogos) ? data.sponsorLogos : []);
             }
         } catch (error) {
@@ -62,6 +62,10 @@ export default function BrandingSettingsTab({ tournamentId }) {
 
             if (res.ok) {
                 setBrandingMessage('Branding saved!');
+                if (typeof window !== 'undefined') {
+                    window.dispatchEvent(new CustomEvent('settingsUpdated'));
+                }
+                if (onSettingsUpdated) await onSettingsUpdated();
                 setTimeout(() => setBrandingMessage(''), 3000);
             } else {
                 const errData = await res.json();
@@ -136,47 +140,28 @@ export default function BrandingSettingsTab({ tournamentId }) {
             <div>
                 <h2 style={{ color: 'var(--accent)', marginBottom: '1.5rem' }}>Branding</h2>
                 
-                {!isPro && (
-                    <div style={{
-                        background: 'linear-gradient(135deg, rgba(212,175,55,0.1), rgba(212,175,55,0.02))',
-                        border: '1px solid rgba(212,175,55,0.3)',
-                        borderRadius: 'var(--radius)',
-                        padding: '1.5rem',
-                        marginBottom: '2rem',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '0.8rem'
-                    }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 'bold', color: 'var(--accent)' }}>
-                            <Lock size={18} />
-                            Pro Annual Branding Features
+                <div style={{
+                    background: 'linear-gradient(135deg, rgba(212,175,55,0.15), rgba(212,175,55,0.03))',
+                    border: '1px solid var(--accent)',
+                    borderRadius: 'var(--radius)',
+                    padding: '1.2rem 1.5rem',
+                    marginBottom: '2rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '1rem'
+                }}>
+                    <span style={{ fontSize: '1.5rem' }}>✨</span>
+                    <div>
+                        <div style={{ fontWeight: 'bold', color: 'var(--accent)', fontSize: '1rem' }}>
+                            Pro Branding Features Unlocked (Public Beta)
                         </div>
-                        <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                            Upload your tournament logo, customize your course theme colors, and display sponsor logos on scorecard printouts, wide screens, and live scoring menus.
+                        <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+                            Custom logo uploading, theme color customization, and sponsor logos on scorecards, cart signs, and live leaderboards are 100% free during the Public Beta!
                         </p>
-                        <button className="btn" style={{ width: 'fit-content', padding: '6px 16px', fontSize: '0.85rem' }} onClick={() => setShowUpgradeModal(true)}>
-                            Upgrade to Pro Annual ($49/yr)
-                        </button>
                     </div>
-                )}
-
-                <div style={{ marginBottom: '1rem' }}>
-                    <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold' }}>Tournament Name</label>
-                    <input
-                        type="text"
-                        value={tournamentName}
-                        onChange={(e) => setTournamentName(e.target.value)}
-                        style={{
-                            width: '100%',
-                            padding: '10px',
-                            borderRadius: 'var(--radius)',
-                            border: '1px solid var(--glass-border)',
-                            background: 'var(--bg-dark)',
-                            color: 'var(--text-main)',
-                            fontSize: '1rem'
-                        }}
-                    />
                 </div>
+
+
                 <div>
                     <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '6px' }}>
                         Logo

@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react';
 
-export default function ScheduleSettingsTab({ tournamentId, players, courses }) {
+export default function ScheduleSettingsTab({
+    tournamentId,
+    players,
+    courses,
+    settings,
+    onSettingsUpdated
+}) {
     const [numberOfRounds, setNumberOfRounds] = useState(1);
     const [maxHandicap, setMaxHandicap] = useState('');
     const [roundDates, setRoundDates] = useState([]);
@@ -12,11 +18,29 @@ export default function ScheduleSettingsTab({ tournamentId, players, courses }) 
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState('');
 
+    const resolveCourseId = (ref) => {
+        if (!ref) return courses[0]?.id || '';
+        const found = courses.find(c => c.id === ref || (c.name && String(ref).trim().toLowerCase() === c.name.trim().toLowerCase()));
+        return found ? found.id : ref;
+    };
+
     useEffect(() => {
-        if (tournamentId) {
+        if (settings) {
+            setNumberOfRounds(settings.numberOfRounds && settings.numberOfRounds > 0 ? settings.numberOfRounds : 1);
+            setRoundDates(settings.roundDates || []);
+            const resolvedCourses = (settings.roundCourses || []).map(resolveCourseId);
+            setRoundCourses(resolvedCourses);
+            setRoundHandicaps(settings.roundHandicaps || []);
+            setEvents(settings.events || []);
+
+            if (settings.roundTimeConfig) {
+                setMaxHandicap(settings.roundTimeConfig.maxHandicap ?? '');
+                setRoundTimeConfig(settings.roundTimeConfig);
+            }
+        } else if (tournamentId) {
             fetchSettings();
         }
-    }, [tournamentId]);
+    }, [settings, tournamentId, courses]);
 
     const fetchSettings = async () => {
         try {
@@ -25,7 +49,8 @@ export default function ScheduleSettingsTab({ tournamentId, players, courses }) 
                 const data = await res.json();
                 setNumberOfRounds(data.numberOfRounds || 1);
                 setRoundDates(data.roundDates || []);
-                setRoundCourses(data.roundCourses || []);
+                const resolvedCourses = (data.roundCourses || []).map(resolveCourseId);
+                setRoundCourses(resolvedCourses);
                 setRoundHandicaps(data.roundHandicaps || []);
                 setEvents(data.events || []);
                 
@@ -66,6 +91,7 @@ export default function ScheduleSettingsTab({ tournamentId, players, courses }) 
 
             if (res.ok) {
                 setMessage('Schedule saved successfully!');
+                if (onSettingsUpdated) await onSettingsUpdated();
                 setTimeout(() => setMessage(''), 3000);
             } else {
                 setMessage('Error saving schedule');
@@ -80,8 +106,10 @@ export default function ScheduleSettingsTab({ tournamentId, players, courses }) 
 
     const handleAddRound = () => {
         setNumberOfRounds(prev => prev + 1);
-        setRoundDates([...roundDates, '']);
-        setRoundCourses([...roundCourses, '']);
+        const lastDate = roundDates[roundDates.length - 1] ? new Date(roundDates[roundDates.length - 1]) : new Date();
+        lastDate.setDate(lastDate.getDate() + 1);
+        setRoundDates([...roundDates, lastDate.toISOString().split('T')[0]]);
+        setRoundCourses([...roundCourses, courses[0]?.id || '']);
         setRoundHandicaps([...roundHandicaps, 100]);
     };
 
@@ -210,7 +238,17 @@ export default function ScheduleSettingsTab({ tournamentId, players, courses }) 
             
             <div style={{ marginBottom: '2rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '1rem' }}>
-                    <h3 style={{ margin: 0, color: 'var(--accent)' }}>Round Details</h3>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                        <h3 style={{ margin: 0, color: 'var(--accent)' }}>Round Details ({numberOfRounds} {numberOfRounds === 1 ? 'Round' : 'Rounds'})</h3>
+                        <button
+                            type="button"
+                            onClick={handleAddRound}
+                            className="btn-outline"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.82rem', padding: '4px 10px' }}
+                        >
+                            + Add Round
+                        </button>
+                    </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <label style={{ fontSize: '0.9rem', color: 'var(--text-main)', whiteSpace: 'nowrap' }}>Global Max Handicap:</label>
                         <input
@@ -313,7 +351,7 @@ export default function ScheduleSettingsTab({ tournamentId, players, courses }) 
                             <div>
                                 <label style={{ display: 'block', marginBottom: '0.5rem', fontSize: '0.9rem' }}>Course</label>
                                 <select
-                                    value={roundCourses[index] || ''}
+                                    value={resolveCourseId(roundCourses[index]) || ''}
                                     onChange={(e) => handleCourseChange(index, e.target.value)}
                                     style={{
                                         width: '100%',
@@ -520,9 +558,9 @@ export default function ScheduleSettingsTab({ tournamentId, players, courses }) 
                 <button
                     onClick={handleAddRound}
                     className="btn-outline"
-                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                    style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', padding: '10px' }}
                 >
-                    + Add Round
+                    + Add Round {numberOfRounds + 1}
                 </button>
             </div>
 

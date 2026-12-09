@@ -340,7 +340,7 @@ export default function SuperAdminClient({
                                 <thead>
                                     <tr style={{ color: 'var(--text-muted)', borderBottom: '1px solid var(--glass-border)' }}>
                                         <th style={{ padding: '1rem 0.5rem' }}>User Info</th>
-                                        <th style={{ padding: '1rem 0.5rem' }}>Registered</th>
+                                        <th style={{ padding: '1rem 0.5rem' }}>Verified</th>
                                         <th style={{ padding: '1rem 0.5rem', textAlign: 'center' }}>Tournaments</th>
                                         <th style={{ padding: '1rem 0.5rem', textAlign: 'center' }}>Subscription Tier</th>
                                         <th style={{ padding: '1rem 0.5rem', textAlign: 'right' }}>Actions</th>
@@ -359,7 +359,7 @@ export default function SuperAdminClient({
                                                     <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{u.email}</div>
                                                 </td>
                                                 <td style={{ padding: '1rem 0.5rem', color: 'var(--text-muted)' }}>
-                                                    {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : 'N/A'}
+                                                    {u.emailVerified ? new Date(u.emailVerified).toLocaleDateString() : 'N/A'}
                                                 </td>
                                                 <td style={{ padding: '1rem 0.5rem', textAlign: 'center', fontWeight: 'bold' }}>
                                                     {u._count?.tournaments || 0}

@@ -14,13 +14,13 @@ export async function GET(req) {
         }
 
         const users = await prisma.user.findMany({
-            orderBy: { id: 'desc' },
+            orderBy: { emailVerified: 'desc' },
             select: {
                 id: true,
                 name: true,
                 email: true,
                 isPro: true,
-                createdAt: true,
+                emailVerified: true,
                 _count: {
                     select: { tournaments: true }
                 }

@@ -17,6 +17,7 @@ import {
     Check
 } from 'lucide-react';
 import SponsorRotation from '@/components/SponsorRotation';
+import { triggerHaptic } from '@/lib/native';
 import {
     resolveCourseHandicap,
     resolveHoleHandicapIndex,
@@ -338,6 +339,7 @@ export default function ScoringBoard({ tournamentId, mode = 'player' }) {
     // Save or clear (scoreVal = 0) a score for targetPlayerId
     const saveScore = async (targetPlayerId, holeNum, scoreVal, { autoAdvance = false } = {}) => {
         if (!targetPlayerId || !currentCourse) return;
+        triggerHaptic(scoreVal === 0 ? 'light' : 'medium');
         if (autoAdvanceTimerRef.current) clearTimeout(autoAdvanceTimerRef.current);
 
         const targetIds = isScramble

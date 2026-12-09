@@ -4,15 +4,15 @@ import RecapDashboard from '@/components/recap/RecapDashboard';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Trophy } from 'lucide-react';
+import { computeDailyHighlights } from '@/lib/dailyHighlights';
 
 export const dynamic = 'force-dynamic';
 
 export default async function RecapPage({ params }) {
     const { tournamentId } = await params;
 
-
-    const tournament = await prisma.tournament.findUnique({
-        where: { slug: tournamentId },
+    const tournament = await prisma.tournament.findFirst({
+        where: { OR: [{ slug: tournamentId }, { id: tournamentId }] },
         include: {
             settings: true,
             courses: true,
@@ -35,8 +35,10 @@ export default async function RecapPage({ params }) {
     const { players, settings, courses } = tournament;
     const numberOfRounds = settings?.numberOfRounds || 1;
 
+    // Compute daily round highlights, winners, superlatives
+    const dailyData = computeDailyHighlights(tournament);
+
     // Build a map of courseId → whole-course handicap for a player.
-    // Mirrors the leaderboard's courseHandicaps calculation (USGA formula).
     const getCourseHandicaps = (player) => {
         const pcd = typeof player.courseData === 'string'
             ? JSON.parse(player.courseData || '{}')
@@ -62,11 +64,6 @@ export default async function RecapPage({ params }) {
     };
 
     // Accumulate stats for a player up to (and including) upToRound.
-    // Mirrors the leaderboard's buildLeaderboard exactly:
-    //   - Filters by courseId + roundNum pair (from settings.roundCourses)
-    //   - Skips Scramble rounds (they don't count toward individual Stableford totals)
-    //   - Reads stablefordPoints from the DB (same source as the leaderboard)
-    //   - Net score = gross - whole-course handicap (same as leaderboard)
     const calculateStats = (player, upToRound) => {
         const roundCourses = Array.isArray(settings?.roundCourses) ? settings.roundCourses : [];
         const roundTimeConfig = (typeof settings?.roundTimeConfig === 'object' && settings.roundTimeConfig !== null)
@@ -82,10 +79,8 @@ export default async function RecapPage({ params }) {
             const courseIdForRound = roundCourses[r - 1] || null;
             const format = roundTimeConfig[r]?.format || 'Stableford';
 
-            // Skip Scramble rounds — they don't count toward individual Stableford totals
             if (format === 'Scramble') continue;
 
-            // Filter scores by the specific course+round assigned in settings
             const roundScores = player.scores.filter(s => {
                 if ((s.round || 1) !== r) return false;
                 return courseIdForRound ? s.courseId === courseIdForRound : true;
@@ -107,13 +102,16 @@ export default async function RecapPage({ params }) {
     };
 
     // Determine which rounds have scores (active or completed)
-    const completedRounds = [];
-    for (let r = 1; r <= numberOfRounds; r++) {
-        const roundScores = players.flatMap(p => p.scores.filter(s => s.round === r));
-        if (roundScores.length > 0) {
-            completedRounds.push(r);
-        }
-    }
+    const completedRounds = dailyData.completedRounds.length > 0
+        ? dailyData.completedRounds
+        : (() => {
+            const list = [];
+            for (let r = 1; r <= numberOfRounds; r++) {
+                const roundScores = players.flatMap(p => p.scores.filter(s => s.round === r));
+                if (roundScores.length > 0) list.push(r);
+            }
+            return list;
+        })();
 
     // Build historical rankings for each completed round to find "Movers"
     const rankingsByRound = [];
@@ -122,15 +120,15 @@ export default async function RecapPage({ params }) {
         const roundStandings = players.map(p => ({
             id: p.id,
             name: p.name,
+            imageUrl: p.imageUrl || null,
             stats: calculateStats(p, r)
         })).sort((a, b) => {
-            // Priority: Points (Stableford) > Net (if points tie or not used)
             if (a.stats.totalPoints !== b.stats.totalPoints) {
                 return b.stats.totalPoints - a.stats.totalPoints;
             }
             return a.stats.totalNet - b.stats.totalNet;
         });
-        rankingsByRound.push(roundStandings); // Index 0 is the first completed round, etc.
+        rankingsByRound.push(roundStandings);
     }
 
     // Find "Biggest Movers" for each completed round (except the first one)
@@ -142,7 +140,7 @@ export default async function RecapPage({ params }) {
         
         const movers = currentRankings.map((p, index) => {
             const prevIndex = prevRankings.findIndex(pr => pr.id === p.id);
-            const movement = prevIndex - index; // positive means jumped up
+            const movement = prevIndex - index;
             return { ...p, movement };
         }).sort((a, b) => b.movement - a.movement);
         
@@ -150,7 +148,7 @@ export default async function RecapPage({ params }) {
     }
 
     // Hole Difficulty Analysis
-    const holeStats = {}; // { courseId_holeNum: { totalDiff: 0, count: 0 } }
+    const holeStats = {};
     players.forEach(p => {
         p.scores.forEach(s => {
             const courseHoles = Array.isArray(s.course?.holes) ? s.course.holes : [];
@@ -186,6 +184,7 @@ export default async function RecapPage({ params }) {
                 highlights.push({
                     playerName: p.name,
                     playerId: p.id,
+                    playerImageUrl: p.imageUrl || null,
                     score: s.score,
                     par: holeData.par,
                     diff: s.score - holeData.par,
@@ -197,7 +196,7 @@ export default async function RecapPage({ params }) {
         });
     });
 
-    // ── Safety Checks for data existence ──────────────────────────────────────
+    // Safety Checks for data existence
     if (completedRounds.length === 0) {
         return (
             <div style={{ paddingBottom: '4rem' }}>
@@ -213,7 +212,6 @@ export default async function RecapPage({ params }) {
         );
     }
 
-    // ── Overall ───────────────────────────────────────────────────────────────
     const finalLeaders = rankingsByRound[rankingsByRound.length - 1];
 
     return (
@@ -230,10 +228,11 @@ export default async function RecapPage({ params }) {
                     moversByRound={moversByRound}
                     difficultHoles={difficultHoles.slice(0, 5)}
                     easiestHoles={easiestHoles.slice(0, 5)}
-                    highlights={highlights.filter(h => completedRounds.includes(h.round)).sort((a, b) => a.diff - b.diff).slice(0, 10)}
+                    highlights={highlights.filter(h => completedRounds.includes(h.round)).sort((a, b) => a.diff - b.diff).slice(0, 15)}
                     finalLeaders={finalLeaders}
                     numberOfRounds={numberOfRounds}
                     completedRounds={completedRounds}
+                    dailyHighlights={dailyData.rounds}
                 />
             </div>
         </div>
