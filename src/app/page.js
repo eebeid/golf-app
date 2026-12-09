@@ -17,6 +17,15 @@ export default async function LandingPage() {
     let tournaments = [];
     let participantTournaments = [];
 
+    const allUsers = await prisma.user.findMany({
+        select: { email: true }
+    });
+    const earlyAdopterCount = allUsers.filter((u) => {
+        const email = u.email?.trim().toLowerCase() || '';
+        if (isSuperAdmin(email) || email === 'support@blueechostudios.com') return false;
+        return true;
+    }).length;
+
     if (session?.user?.id) {
         const user = await prisma.user.findUnique({
             where: { id: session.user.id },
@@ -82,7 +91,7 @@ export default async function LandingPage() {
                         PinPlaced
                     </h1>
 
-                    <div className="fade-in" style={{ animationDelay: '0.2s', marginBottom: '1.5rem', marginTop: '1rem' }}>
+                    <div className="fade-in" style={{ animationDelay: '0.2s', marginBottom: '1.5rem', marginTop: '1rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                         <div style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -98,6 +107,29 @@ export default async function LandingPage() {
                         }}>
                             <span>🚀</span>
                             <span>Public Beta — All Pro Features Free & Unlocked!</span>
+                        </div>
+                        <div style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            border: '1px solid rgba(212, 175, 55, 0.35)',
+                            padding: '8px 18px',
+                            borderRadius: '999px',
+                            color: 'var(--text-main)',
+                            fontSize: '0.92rem',
+                            fontWeight: 600
+                        }}>
+                            <span style={{
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                background: '#4ade80',
+                                boxShadow: '0 0 8px rgba(74, 222, 128, 0.7)'
+                            }} />
+                            <span>
+                                <strong style={{ color: 'var(--accent)' }}>{earlyAdopterCount.toLocaleString()}</strong> Early Adopters Joined
+                            </span>
                         </div>
                     </div>
 
