@@ -66,8 +66,32 @@ export default async function LandingPage() {
     }
 
     return (
-        <div style={{ position: 'relative', minHeight: '100vh', overflow: 'hidden' }}>
-            <div className="hero-gradient-bg" />
+        <div className="dashboard-surface" style={{ position: 'relative', minHeight: '100vh', overflow: 'hidden' }}>
+            {/* Subtle Golf Course Hero Background */}
+            <div
+                aria-hidden="true"
+                style={{
+                    position: 'fixed',
+                    inset: 0,
+                    zIndex: -2,
+                    backgroundImage: "url('/images/dashboard-hero-bg.jpg')",
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center top',
+                    backgroundRepeat: 'no-repeat',
+                    opacity: 0.45,
+                    pointerEvents: 'none'
+                }}
+            />
+            <div
+                aria-hidden="true"
+                style={{
+                    position: 'fixed',
+                    inset: 0,
+                    zIndex: -1,
+                    background: 'linear-gradient(180deg, rgba(10, 26, 15, 0.42) 0%, rgba(10, 26, 15, 0.72) 55%, rgba(10, 26, 15, 0.92) 100%)',
+                    pointerEvents: 'none'
+                }}
+            />
             <div className="container fade-in" style={{ padding: '4rem 20px', maxWidth: '1000px', margin: '0 auto', position: 'relative', zIndex: 1 }}>
                 <div style={{ textAlign: 'center', marginBottom: '4rem', position: 'relative', zIndex: 50 }}>
                     <div className="fade-in" style={{ display: 'inline-flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 1.5rem auto', animationDelay: '0.1s' }}>
@@ -321,7 +345,7 @@ export default async function LandingPage() {
                     </p>
                 </div>
 
-                <div style={{ overflowX: 'auto', borderRadius: '16px', border: '1px solid var(--glass-border)', background: 'var(--bg-card)' }}>
+                <div className="glass-panel" style={{ overflowX: 'auto', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(14, 34, 21, 0.54)', backdropFilter: 'blur(14px)' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem' }}>
                         <thead>
                             <tr style={{ background: 'rgba(255,255,255,0.03)', borderBottom: '2px solid var(--glass-border)' }}>

@@ -125,6 +125,19 @@ ul {
   overflow: hidden;
 }
 
+.dashboard-surface .card,
+.dashboard-surface .glass-panel {
+  background: rgba(14, 34, 21, 0.54) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.dashboard-surface .card:hover {
+  background: rgba(18, 42, 26, 0.66) !important;
+  border-color: var(--accent);
+}
+
 /* Stable navigation - zero hover movement, shift or rollover animation */
 nav.glass-panel,
 .mobile-menu.glass-panel,
