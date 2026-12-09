@@ -11,14 +11,19 @@ export default function GolfBallCursor() {
         if (typeof window === 'undefined') return;
         const finePointer = window.matchMedia('(pointer: fine)').matches;
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        if (!finePointer || reducedMotion) return;
+        if (finePointer && !reducedMotion) {
+            setEnabled(true);
+        }
+    }, []);
 
-        setEnabled(true);
-        document.documentElement.classList.add('golf-cursor-active');
+    useEffect(() => {
+        if (!enabled || typeof window === 'undefined') return;
 
         const canvas = canvasRef.current;
         const ctx = canvas?.getContext('2d');
         if (!canvas || !ctx) return;
+
+        document.documentElement.classList.add('golf-cursor-active');
 
         let width = window.innerWidth;
         let height = window.innerHeight;
@@ -108,7 +113,6 @@ export default function GolfBallCursor() {
                 trail.push({ x, y, life: 1 });
                 if (trail.length > MAX_TRAIL) trail.shift();
 
-                // Interpolate smoke puffs along fast movements
                 const steps = Math.min(Math.floor(dist / 10), 4);
                 for (let i = 0; i <= steps; i++) {
                     const t = steps === 0 ? 1 : i / steps;
@@ -128,7 +132,6 @@ export default function GolfBallCursor() {
         const render = () => {
             ctx.clearRect(0, 0, width, height);
 
-            // Subtle wispy contrail ribbon
             if (trail.length > 1) {
                 for (let i = 1; i < trail.length; i++) {
                     const p0 = trail[i - 1];
@@ -148,7 +151,6 @@ export default function GolfBallCursor() {
                 }
             }
 
-            // Soft expanding smoke puffs
             for (let i = puffs.length - 1; i >= 0; i--) {
                 const p = puffs[i];
                 p.x += p.vx;
@@ -189,7 +191,7 @@ export default function GolfBallCursor() {
             document.removeEventListener('mouseleave', onMouseLeave);
             if (rafId) window.cancelAnimationFrame(rafId);
         };
-    }, []);
+    }, [enabled]);
 
     if (!enabled) return null;
 
@@ -215,13 +217,13 @@ export default function GolfBallCursor() {
                     width: '18px',
                     height: '18px',
                     pointerEvents: 'none',
-                    zIndex: 9999,
+                    zIndex: 99999,
                     opacity: 0,
                     transition: 'opacity 0.12s ease',
                     willChange: 'transform'
                 }}
             >
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" style={{ display: 'block', overflow: 'visible' }}>
                     <defs>
                         <radialGradient id="golfBallGrad" cx="35%" cy="30%" r="70%">
                             <stop offset="0%" stopColor="#ffffff" />
@@ -230,7 +232,6 @@ export default function GolfBallCursor() {
                         </radialGradient>
                     </defs>
                     <circle cx="12" cy="12" r="10.5" fill="url(#golfBallGrad)" stroke="rgba(15, 23, 42, 0.35)" strokeWidth="0.8" />
-                    {/* Subtle dimples */}
                     <circle cx="9" cy="8" r="1" fill="rgba(100, 116, 139, 0.38)" />
                     <circle cx="13" cy="7.5" r="1" fill="rgba(100, 116, 139, 0.35)" />
                     <circle cx="16" cy="10" r="0.95" fill="rgba(100, 116, 139, 0.38)" />
