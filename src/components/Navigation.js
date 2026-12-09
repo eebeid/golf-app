@@ -190,6 +190,7 @@ export default function Navigation({ tournamentId }) {
             id: 'more',
             label: isAdmin ? 'Admin' : 'Help',
             items: [
+                { name: 'Games & Formats', path: `${basePath}/admin/games`, visible: isAdmin },
                 { name: 'Settings', path: `${basePath}/admin/settings`, visible: isAdmin },
                 { name: 'User Guide', path: `/guide`, visible: true },
             ]
