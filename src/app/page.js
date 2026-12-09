@@ -107,12 +107,15 @@ export default async function LandingPage() {
                                 <p style={{ color: 'rgba(255,255,255,0.9)', fontSize: '1.3rem', lineHeight: '1.8', marginBottom: '2.5rem', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
                                     <strong>PinPlaced</strong> is the ultimate all-in-one golf tournament management platform. Designed for organizers and players alike, it streamlines everything from tee times and live leaderboards to lodging assignments and dinner tabs. Focus on your swing, and let PinPlaced handle the logistics.
                                 </p>
-                                <div style={{ display: 'flex', gap: '1.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-                                    <Link href="/api/auth/signin" className="btn" style={{ padding: '16px 48px', fontSize: '1.3rem', boxShadow: '0 8px 24px rgba(0,0,0,0.4), inset 0 2px 4px rgba(255,255,255,0.2)' }}>
+                                <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                                    <Link href="/auth/signin" className="btn" style={{ padding: '16px 40px', fontSize: '1.2rem', boxShadow: '0 8px 24px rgba(0,0,0,0.4), inset 0 2px 4px rgba(255,255,255,0.2)' }}>
                                         Sign In to Start
                                     </Link>
-                                    <Link href="/guide" className="btn-outline glass-panel" style={{ padding: '16px 48px', fontSize: '1.3rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '10px', background: 'rgba(255,255,255,0.05)' }}>
-                                        📖 View User Guide
+                                    <Link href="/t/obx-championship-2027/leaderboard" className="btn-outline glass-panel" style={{ padding: '16px 32px', fontSize: '1.15rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(212,175,55,0.1)', borderColor: 'var(--accent)', color: 'var(--accent)', borderRadius: 'var(--radius)', fontWeight: 600 }}>
+                                        🏆 View Live Demo
+                                    </Link>
+                                    <Link href="/guide" className="btn-outline glass-panel" style={{ padding: '16px 32px', fontSize: '1.15rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.05)', borderRadius: 'var(--radius)' }}>
+                                        📖 User Guide
                                     </Link>
                                 </div>
                             </div>
@@ -193,6 +196,110 @@ export default async function LandingPage() {
                     participantTournaments={participantTournaments} 
                     isPro={isPro} 
                 />
+            </div>
+
+            {/* Product Visuals Showcase */}
+            <div style={{ marginTop: '4.5rem', marginBottom: '2rem', width: '100%' }}>
+                <div style={{ textAlign: 'center', marginBottom: '2.25rem' }}>
+                    <h2 style={{ fontSize: '2.2rem', color: 'var(--accent)', marginBottom: '0.75rem', fontFamily: 'var(--font-bodoni), serif' }}>
+                        See PinPlaced in Action
+                    </h2>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '1.08rem', maxWidth: '640px', margin: '0 auto 1.25rem' }}>
+                        Real-time leaderboards on the clubhouse screen and effortless mobile access for every player on the course.
+                    </p>
+                    <Link
+                        href="/t/obx-championship-2027/leaderboard"
+                        style={{
+                            color: 'var(--accent)',
+                            fontWeight: 600,
+                            fontSize: '0.98rem',
+                            textDecoration: 'underline'
+                        }}
+                    >
+                        Explore Live Demo Tournament (OBX Championship) →
+                    </Link>
+                </div>
+
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                    gap: '1.75rem',
+                    alignItems: 'center'
+                }}>
+                    {/* Desktop Leaderboard Screenshot */}
+                    <Link
+                        href="/t/obx-championship-2027/leaderboard"
+                        className="glass-panel"
+                        style={{
+                            display: 'block',
+                            padding: '1rem',
+                            borderRadius: '16px',
+                            border: '1px solid rgba(212, 175, 55, 0.3)',
+                            background: 'rgba(10, 24, 15, 0.85)',
+                            textDecoration: 'none',
+                            gridColumn: 'span 1'
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                            <span style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.95rem' }}>
+                                🏆 Live Tournament Leaderboard
+                            </span>
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                                Open Demo →
+                            </span>
+                        </div>
+                        <img
+                            src="/images/preview-leaderboard.png"
+                            alt="Live PinPlaced Tournament Leaderboard"
+                            style={{
+                                width: '100%',
+                                height: 'auto',
+                                borderRadius: '10px',
+                                border: '1px solid rgba(255,255,255,0.1)',
+                                display: 'block'
+                            }}
+                        />
+                    </Link>
+
+                    {/* Mobile Hub Screenshot */}
+                    <Link
+                        href="/t/obx-championship-2027"
+                        className="glass-panel"
+                        style={{
+                            display: 'block',
+                            padding: '1rem',
+                            borderRadius: '16px',
+                            border: '1px solid rgba(212, 175, 55, 0.3)',
+                            background: 'rgba(10, 24, 15, 0.85)',
+                            textDecoration: 'none',
+                            maxWidth: '340px',
+                            margin: '0 auto',
+                            width: '100%'
+                        }}
+                    >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+                            <span style={{ color: 'var(--accent)', fontWeight: 700, fontSize: '0.95rem' }}>
+                                📱 Branded Mobile Hub
+                            </span>
+                            <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                                Open Hub →
+                            </span>
+                        </div>
+                        <img
+                            src="/images/preview-tournament.png"
+                            alt="PinPlaced Mobile Tournament Hub"
+                            style={{
+                                width: '100%',
+                                maxHeight: '360px',
+                                objectFit: 'cover',
+                                objectPosition: 'top',
+                                borderRadius: '12px',
+                                border: '1px solid rgba(255,255,255,0.1)',
+                                display: 'block'
+                            }}
+                        />
+                    </Link>
+                </div>
             </div>
 
             {/* Grouped Features Table */}
