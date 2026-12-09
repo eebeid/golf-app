@@ -133,7 +133,7 @@ export default function SignInPage() {
                         color: "var(--accent)",
                     }}
                 >
-                    Admin Sign In
+                    Sign In to PinPlaced
                 </h1>
                 <p
                     style={{
@@ -142,7 +142,7 @@ export default function SignInPage() {
                         lineHeight: "1.6",
                     }}
                 >
-                    Sign in with your authorized admin account to manage tournaments
+                    Sign in or create your free account to launch and manage your golf tournaments
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
@@ -257,8 +257,8 @@ export default function SignInPage() {
                         lineHeight: "1.5",
                     }}
                 >
-                    Only authorized administrators can access this area. If you believe
-                    you should have access, please contact the system administrator.
+                    First time here? Signing in with Google, Apple, or Email
+                    automatically creates your free organizer account.
                 </p>
             </div>
         </div>

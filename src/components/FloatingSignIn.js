@@ -35,7 +35,7 @@ export default function FloatingSignIn() {
             className="floating-signin"
         >
             <LogIn size={20} />
-            <span className="desktop-only">Admin Sign In</span>
+            <span className="desktop-only">Sign In</span>
         </Link>
     );
 }
