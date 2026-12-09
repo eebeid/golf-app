@@ -27,7 +27,7 @@ export default function AuthButton() {
 
     if (session) {
         return (
-            <div style={{ position: "relative" }} ref={dropdownRef}>
+            <div style={{ position: "relative", zIndex: 100 }} ref={dropdownRef}>
                 <button
                     onClick={() => setIsOpen(!isOpen)}
                     style={{
@@ -56,10 +56,12 @@ export default function AuthButton() {
                             position: "absolute",
                             top: "calc(100% + 0.5rem)",
                             right: 0,
-                            minWidth: "200px",
+                            minWidth: "220px",
                             padding: "0.5rem",
-                            zIndex: 1000,
-                            boxShadow: "0 4px 20px rgba(0, 0, 0, 0.3)",
+                            zIndex: 2000,
+                            background: "rgba(10, 24, 15, 0.96)",
+                            border: "1px solid rgba(212, 175, 55, 0.35)",
+                            boxShadow: "0 12px 32px rgba(0, 0, 0, 0.65)",
                         }}
                     >
                         <div style={{ padding: "0.75rem", borderBottom: "1px solid var(--glass-border)", marginBottom: "0.5rem" }}>

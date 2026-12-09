@@ -60,7 +60,7 @@ export default async function LandingPage() {
         <div style={{ position: 'relative', minHeight: '100vh', overflow: 'hidden' }}>
             <div className="hero-gradient-bg" />
             <div className="container fade-in" style={{ padding: '4rem 20px', maxWidth: '1000px', margin: '0 auto', position: 'relative', zIndex: 1 }}>
-                <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
+                <div style={{ textAlign: 'center', marginBottom: '4rem', position: 'relative', zIndex: 50 }}>
                     <div className="fade-in" style={{ display: 'inline-flex', justifyContent: 'center', alignItems: 'center', margin: '0 auto 1.5rem auto', animationDelay: '0.1s' }}>
                         <img
                             src="/images/pinplaced_logo_white_tight.png"
@@ -178,7 +178,7 @@ export default async function LandingPage() {
                 </div>
 
             {/* Dashboard Content */}
-            <div style={{ marginTop: '2rem' }}>
+            <div style={{ marginTop: '2rem', position: 'relative', zIndex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                     <h2 style={{ fontSize: '1.5rem', margin: 0 }}>
                         {session ? 'My Tournaments' : 'Get Started'}
