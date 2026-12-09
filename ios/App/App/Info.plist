@@ -45,11 +45,11 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>PinPlaced needs access to your camera so you can take photos to upload to the tournament gallery.</string>
+	<string>PinPlaced needs access to your camera so you can photograph paper scorecards and upload player or tournament logos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>PinPlaced needs access to your photo library so you can select and upload photos to the tournament gallery.</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>PinPlaced needs access to save photos from the tournament gallery to your device.</string>
+	<string>PinPlaced needs access to your photo library so you can upload scorecard photos, player avatars, and tournament logos.</string>
 </dict>
 </plist>

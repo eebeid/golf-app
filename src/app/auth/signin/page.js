@@ -1,12 +1,18 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { isNativeIOS } from "@/lib/platform";
 
 
 export default function SignInPage() {
     const [isLoading, setIsLoading] = useState(false);
     const [email, setEmail] = useState("");
+    const [isIOS, setIsIOS] = useState(false);
+
+    useEffect(() => {
+        setIsIOS(isNativeIOS());
+    }, []);
 
     const handleSignIn = async (provider) => {
         setIsLoading(true);
@@ -146,6 +152,7 @@ export default function SignInPage() {
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+                    {!isIOS && (
                     <button
                         onClick={() => handleSignIn("google")}
                         disabled={isLoading}
@@ -180,6 +187,7 @@ export default function SignInPage() {
                         </svg>
                         Continue with Google
                     </button>
+                    )}
 
                     <button
                         onClick={() => handleSignIn("apple")}

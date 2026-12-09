@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
 import Pusher from 'pusher-js';
 import AuthButton from './AuthButton';
+import { isNativeIOS } from '@/lib/platform';
 
 export default function Navigation({ tournamentId }) {
     const [isOpen, setIsOpen] = useState(false);
@@ -14,7 +15,12 @@ export default function Navigation({ tournamentId }) {
     const [settings, setSettings] = useState(null);
     const [copiedPpid, setCopiedPpid] = useState(false);
     const [unreadChatCount, setUnreadChatCount] = useState(0);
+    const [isIOS, setIsIOS] = useState(false);
     const pathname = usePathname();
+
+    useEffect(() => {
+        setIsIOS(isNativeIOS());
+    }, []);
     const { data: session } = useSession();
     const navRef = useRef(null);
 
@@ -142,7 +148,7 @@ export default function Navigation({ tournamentId }) {
     // Global (non-tournament) flat navigation
     const globalNavItems = [
         { name: 'Enter PPID', path: '/join', visible: true, highlight: true },
-        { name: 'Pricing', path: `/#pricing`, visible: true },
+        { name: 'Pricing', path: `/#pricing`, visible: !isIOS },
         { name: 'User Guide', path: `/guide`, visible: true },
     ].filter(item => item.visible);
 

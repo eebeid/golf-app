@@ -5,8 +5,7 @@ const config: CapacitorConfig = {
   appName: 'PinPlaced',
   webDir: 'public',
   server: {
-    url: 'https://pinplaced.com',
-    cleartext: true
+    url: 'https://pinplaced.com'
   }
 };
 
