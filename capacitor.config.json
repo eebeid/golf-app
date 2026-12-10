@@ -1,7 +1,7 @@
 {
   "appId": "com.blueechostudios.golf",
   "appName": "PinPlaced",
-  "webDir": "public",
+  "webDir": "capacitor-web",
   "server": {
     "url": "https://pinplaced.com"
   }
