@@ -1,15 +1,17 @@
 {
   "images" : [
     {
-      "filename" : "pinplaced_primary_logo_transparent.png",
+      "filename" : "apple-touch-icon 1.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
+      "filename" : "pinplaced_logo_black_trans.png",
       "idiom" : "universal",
       "scale" : "2x"
     },
     {
+      "filename" : "pinplaced_logo_white_trans.png",
       "idiom" : "universal",
       "scale" : "3x"
     }
