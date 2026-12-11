@@ -2,11 +2,17 @@
 
 import { useState, useEffect } from 'react';
 import { X, Share, PlusSquare } from 'lucide-react';
+import { isNativeIOS } from '@/lib/platform';
 
 export default function AddToHomeScreen() {
     const [showPrompt, setShowPrompt] = useState(false);
 
     useEffect(() => {
+        // Never show web PWA install prompt inside the native iOS app
+        if (isNativeIOS()) {
+            return;
+        }
+
         // Check if already dismissed
         if (localStorage.getItem('a2hs-dismissed')) {
             return;
