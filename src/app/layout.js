@@ -13,7 +13,7 @@ import GolfBallCursor from '@/components/GolfBallCursor';
 
 
 export const metadata = {
-  title: 'PinPlaced (Beta) - Golf Tournament Management',
+  title: 'PinPlaced - Golf Tournament Management',
   description: 'The ultimate all-in-one golf tournament management platform.',
   manifest: '/manifest.json',
   icons: {

@@ -130,7 +130,7 @@ export default async function LandingPage() {
                             boxShadow: '0 0 15px rgba(212,175,55,0.2)'
                         }}>
                             <span>🚀</span>
-                            <span>Public Beta — All Pro Features Free & Unlocked!</span>
+                            <span>Founding Access — All Features Free & Unlocked!</span>
                         </div>
                         <div style={{
                             display: 'inline-flex',

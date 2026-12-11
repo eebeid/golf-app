@@ -321,19 +321,6 @@ export default function Navigation({ tournamentId }) {
                                 }}>
                                     PinPlaced
                                 </span>
-                                <span style={{
-                                    background: 'linear-gradient(135deg, var(--accent), #f59e0b)',
-                                    color: '#000',
-                                    fontSize: '0.65rem',
-                                    fontWeight: 800,
-                                    padding: '2px 6px',
-                                    borderRadius: '4px',
-                                    letterSpacing: '1px',
-                                    textTransform: 'uppercase',
-                                    lineHeight: 1
-                                }}>
-                                    BETA
-                                </span>
                             </div>
                         </div>
                     </Link>

@@ -149,51 +149,15 @@ export default function UserGuidePage() {
                     </ul>
                 </div>
 
-                {/* 8. Pricing & Beta Code */}
+                {/* 8. Founding Access */}
                 <div className="card" style={{ padding: '2rem' }}>
                     <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent)', marginTop: 0 }}>
-                        <Crown size={24} /> 8. Pricing Plans & Public Beta Access
+                        <Crown size={24} /> 8. Founding Access
                     </h2>
-                    <p style={{ color: 'var(--text-main)', lineHeight: '1.7' }}>
-                        PinPlaced standard plans (Free, Event Pass, and Pro Annual) are outlined below for reference. 
-                        However, <strong>during our Public Beta release, all premium features are 100% free and automatically unlocked</strong> for every user account!
-                    </p>
-                    <div style={{ overflowX: 'auto', margin: '1rem 0' }}>
-                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.9rem' }}>
-                            <thead>
-                                <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)' }}>
-                                    <th style={{ padding: '8px' }}>Tier</th>
-                                    <th style={{ padding: '8px' }}>Standard Price</th>
-                                    <th style={{ padding: '8px' }}>Features</th>
-                                    <th style={{ padding: '8px' }}>Beta Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                                    <td style={{ padding: '8px', fontWeight: 'bold' }}>Free</td>
-                                    <td style={{ padding: '8px' }}>$0</td>
-                                    <td style={{ padding: '8px', color: 'var(--text-muted)' }}>1 event, unlimited players, scoring & budget tracking</td>
-                                    <td style={{ padding: '8px', color: 'var(--accent)', fontWeight: 'bold' }}>Unlocked (Free)</td>
-                                </tr>
-                                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                                    <td style={{ padding: '8px', fontWeight: 'bold', color: '#60a5fa' }}>Event Pass</td>
-                                    <td style={{ padding: '8px' }}>$19 one-time</td>
-                                    <td style={{ padding: '8px', color: 'var(--text-muted)' }}>Unlocks printable PDFs & cart signs for 1 event</td>
-                                    <td style={{ padding: '8px', color: 'var(--accent)', fontWeight: 'bold' }}>Unlocked (Free)</td>
-                                </tr>
-                                <tr>
-                                    <td style={{ padding: '8px', fontWeight: 'bold', color: 'var(--accent)' }}>Pro Annual</td>
-                                    <td style={{ padding: '8px' }}>$49 / yr</td>
-                                    <td style={{ padding: '8px', color: 'var(--text-muted)' }}>Unlimited events, printable PDFs, custom branding & sponsor logos</td>
-                                    <td style={{ padding: '8px', color: 'var(--accent)', fontWeight: 'bold' }}>Unlocked (Free)</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
                     <div style={{ background: 'rgba(212, 175, 55, 0.1)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--accent)', marginTop: '1rem' }}>
-                        <strong style={{ color: 'var(--accent)' }}>🚀 Welcome to the PinPlaced Public Beta!</strong>
+                        <strong style={{ color: 'var(--accent)' }}>All Organizer & Player Features Included Free</strong>
                         <p style={{ fontSize: '0.9rem', color: 'var(--text-main)', margin: '0.5rem 0 0 0', lineHeight: '1.6' }}>
-                            You do not need to purchase any passes or enter beta promo codes. Simply sign in, create a tournament, and enjoy unlimited tournaments, customizable branding, sponsor logos, and printable scorecard exports free of charge.
+                            Sign in, create a tournament, and enjoy unlimited tournaments, customizable branding, sponsor logos, and printable scorecard exports free of charge—for both organizers and players.
                         </p>
                     </div>
                 </div>
