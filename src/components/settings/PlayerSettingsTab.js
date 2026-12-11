@@ -734,10 +734,10 @@ export default function PlayerSettingsTab({
                                                         </div>
                                                     </div>
                                                 ) : (
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                        <div>
-                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                                <div style={{ fontWeight: '500', color: 'var(--accent)' }}>{player.name}{player.handicapIndex !== undefined && player.handicapIndex !== null && player.handicapIndex !== '' ? ` (${player.handicapIndex})` : ''}</div>
+                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+                                                        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                                                <div style={{ fontWeight: '500', color: 'var(--accent)', wordBreak: 'break-word' }}>{player.name}{player.handicapIndex !== undefined && player.handicapIndex !== null && player.handicapIndex !== '' ? ` (${player.handicapIndex})` : ''}</div>
                                                                 {player.isManager && (
                                                                     <span style={{
                                                                         background: 'var(--accent)',
@@ -752,7 +752,7 @@ export default function PlayerSettingsTab({
                                                                     </span>
                                                                 )}
                                                             </div>
-                                                            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', gap: '1rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
+                                                            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', display: 'flex', gap: '0.5rem 0.85rem', marginTop: '0.25rem', flexWrap: 'wrap', overflowWrap: 'anywhere' }}>
                                                                 <span>HCP: {player.handicapIndex}</span>
                                                                 {player.ghin && <span>#️⃣ GHIN: {player.ghin}</span>}
                                                                 {player.email && <span>📧 {player.email}</span>}
@@ -761,7 +761,7 @@ export default function PlayerSettingsTab({
                                                                 {player.houseNumber && <span>🏠 House: {player.houseNumber}</span>}
                                                             </div>
                                                         </div>
-                                                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                                                        <div style={{ display: 'flex', gap: '0.5rem', flexShrink: 0 }}>
                                                             <button
                                                                 onClick={() => handleEditPlayerClick(player)}
                                                                 className="btn-outline"
