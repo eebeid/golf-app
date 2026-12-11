@@ -23,12 +23,18 @@
   margin: 0;
 }
 
+html {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   font-family: 'Outfit', sans-serif;
   background-color: var(--bg-dark);
   color: var(--text-main);
   line-height: 1.6;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -392,11 +398,34 @@ nav.glass-panel:hover::before,
 }
 
 @media (max-width: 768px) {
+  html {
+    font-size: 14.5px;
+  }
+
+  .container {
+    padding: 0 12px;
+    max-width: 100%;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .section-title {
+    font-size: 1.75rem;
+  }
+
+  main,
+  section,
+  header,
+  footer {
+    max-width: 100%;
+  }
 
   .leaderboard-table th,
   .leaderboard-table td {
-    padding: 0.5rem !important;
-    font-size: 0.85rem;
+    padding: 0.45rem 0.35rem !important;
+    font-size: 0.8rem;
   }
 
   .hide-on-mobile {
