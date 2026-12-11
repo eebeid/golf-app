@@ -86,7 +86,17 @@ export async function POST(request) {
             }
         });
 
-        return NextResponse.json({ success: true, sessionToken });
+        const response = NextResponse.json({ success: true, sessionToken });
+        const isProd = process.env.NODE_ENV === 'production' || request.url.startsWith('https://');
+        const cookieName = isProd ? '__Secure-next-auth.session-token' : 'next-auth.session-token';
+        response.cookies.set(cookieName, sessionToken, {
+            httpOnly: true,
+            secure: isProd,
+            sameSite: 'lax',
+            path: '/',
+            maxAge: 30 * 24 * 60 * 60,
+        });
+        return response;
     } catch (error) {
         console.error('Native auth error:', error);
         return NextResponse.json({ error: 'Authentication failed' }, { status: 500 });

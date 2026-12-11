@@ -16,6 +16,54 @@ export default function SignInPage() {
 
     const handleSignIn = async (provider) => {
         setIsLoading(true);
+
+        if (provider === 'apple' && isNativeIOS()) {
+            try {
+                const { SignInWithApple } = await import('@capacitor-community/apple-sign-in');
+                const result = await SignInWithApple.authorize({
+                    clientId: 'com.blueechostudios.golf',
+                    redirectURI: 'https://pinplaced.com/api/auth/callback/apple',
+                    scopes: 'email name'
+                });
+
+                const token = result?.response?.identityToken;
+                if (token) {
+                    const res = await fetch('/api/auth/native', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({
+                            provider: 'apple',
+                            token,
+                            firstName: result.response.givenName || '',
+                            lastName: result.response.familyName || '',
+                        })
+                    });
+
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.sessionToken) {
+                            const isSecure = window.location.protocol === 'https:';
+                            const cookieName = isSecure ? '__Secure-next-auth.session-token' : 'next-auth.session-token';
+                            document.cookie = `${cookieName}=${data.sessionToken}; path=/; max-age=2592000; SameSite=Lax${isSecure ? '; Secure' : ''}`;
+                        }
+                        window.location.href = "/";
+                        return;
+                    } else {
+                        const err = await res.json().catch(() => ({}));
+                        alert(`Apple sign-in failed: ${err.error || res.status}`);
+                        setIsLoading(false);
+                        return;
+                    }
+                }
+            } catch (error) {
+                console.error('Native Apple sign-in error:', error);
+                // User cancelled (code 1001) or native sheet error — stay on sign-in page without falling back to web
+                setIsLoading(false);
+                return;
+            }
+        }
+
         await signIn(provider, { callbackUrl: "/" });
     };
 
