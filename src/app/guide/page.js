@@ -149,17 +149,14 @@ export default function UserGuidePage() {
                     </ul>
                 </div>
 
-                {/* 8. Founding Access */}
+                {/* 8. Support */}
                 <div className="card" style={{ padding: '2rem' }}>
                     <h2 style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--accent)', marginTop: 0 }}>
-                        <Crown size={24} /> 8. Founding Access
+                        <Crown size={24} /> 8. Custom Branding &amp; Exports
                     </h2>
-                    <div style={{ background: 'rgba(212, 175, 55, 0.1)', padding: '1rem', borderRadius: '8px', border: '1px solid var(--accent)', marginTop: '1rem' }}>
-                        <strong style={{ color: 'var(--accent)' }}>All Organizer & Player Features Included Free</strong>
-                        <p style={{ fontSize: '0.9rem', color: 'var(--text-main)', margin: '0.5rem 0 0 0', lineHeight: '1.6' }}>
-                            Sign in, create a tournament, and enjoy unlimited tournaments, customizable branding, sponsor logos, and printable scorecard exports free of charge—for both organizers and players.
-                        </p>
-                    </div>
+                    <p style={{ fontSize: '0.9rem', color: 'var(--text-main)', margin: '0.5rem 0 0 0', lineHeight: '1.6' }}>
+                        Sign in, create a tournament, and customize your tournament branding, sponsor logos, and printable scorecard exports directly from Admin Settings.
+                    </p>
                 </div>
             </div>
         </div>

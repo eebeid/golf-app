@@ -5,7 +5,6 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import Link from 'next/link';
 import AuthButton from '@/components/AuthButton';
-import { isSuperAdmin } from "@/lib/admin";
 
 import PricingSection from '@/components/PricingSection';
 
@@ -16,15 +15,6 @@ export default async function LandingPage() {
     let isPro = false;
     let tournaments = [];
     let participantTournaments = [];
-
-    const allUsers = await prisma.user.findMany({
-        select: { email: true }
-    });
-    const earlyAdopterCount = allUsers.filter((u) => {
-        const email = u.email?.trim().toLowerCase() || '';
-        if (isSuperAdmin(email) || email === 'support@blueechostudios.com') return false;
-        return true;
-    }).length;
 
     if (session?.user?.id) {
         const user = await prisma.user.findUnique({
@@ -114,48 +104,6 @@ export default async function LandingPage() {
                     <h1 style={{ position: 'absolute', width: '1px', height: '1px', padding: 0, margin: '-1px', overflow: 'hidden', clip: 'rect(0, 0, 0, 0)', whiteSpace: 'nowrap', border: 0 }}>
                         PinPlaced
                     </h1>
-
-                    <div className="fade-in" style={{ animationDelay: '0.2s', marginBottom: '1.5rem', marginTop: '1rem', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <div style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            background: 'linear-gradient(135deg, rgba(212,175,55,0.15), rgba(212,175,55,0.05))',
-                            border: '1px solid var(--accent)',
-                            padding: '8px 20px',
-                            borderRadius: '999px',
-                            color: 'var(--accent)',
-                            fontSize: '0.95rem',
-                            fontWeight: 'bold',
-                            boxShadow: '0 0 15px rgba(212,175,55,0.2)'
-                        }}>
-                            <span>🚀</span>
-                            <span>Founding Access — All Features Free & Unlocked!</span>
-                        </div>
-                        <div style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            background: 'rgba(255, 255, 255, 0.05)',
-                            border: '1px solid rgba(212, 175, 55, 0.35)',
-                            padding: '8px 18px',
-                            borderRadius: '999px',
-                            color: 'var(--text-main)',
-                            fontSize: '0.92rem',
-                            fontWeight: 600
-                        }}>
-                            <span style={{
-                                width: '8px',
-                                height: '8px',
-                                borderRadius: '50%',
-                                background: '#4ade80',
-                                boxShadow: '0 0 8px rgba(74, 222, 128, 0.7)'
-                            }} />
-                            <span>
-                                <strong style={{ color: 'var(--accent)' }}>{earlyAdopterCount.toLocaleString()}</strong> Early Adopters Joined
-                            </span>
-                        </div>
-                    </div>
 
                     {!session ? (
                         <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '3rem', animationDelay: '0.3s' }}>

@@ -153,10 +153,10 @@ export default function BrandingSettingsTab({ tournamentId, onSettingsUpdated })
                     <span style={{ fontSize: '1.5rem' }}>✨</span>
                     <div>
                         <div style={{ fontWeight: 'bold', color: 'var(--accent)', fontSize: '1rem' }}>
-                            Pro Branding Features Unlocked
+                            Custom Tournament Branding
                         </div>
                         <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
-                            Custom logo uploading, theme color customization, and sponsor logos on scorecards, cart signs, and live leaderboards are 100% free with Founding Access!
+                            Upload your tournament logo, customize theme colors, and display sponsor logos on scorecards, cart signs, and live leaderboards.
                         </p>
                     </div>
                 </div>
