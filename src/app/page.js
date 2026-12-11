@@ -375,9 +375,9 @@ export default async function LandingPage() {
 
             <div style={{ marginTop: '5rem', textAlign: 'center', borderTop: '1px solid var(--glass-border)', paddingTop: '2rem', display: 'flex', flexDirection: 'column', gap: '1rem', alignItems: 'center' }}>
                 <div style={{ display: 'flex', gap: '2rem', flexWrap: 'wrap', justifyContent: 'center', fontSize: '0.9rem', marginBottom: '0.5rem' }}>
-                    <a href="mailto:support@blueechostudios.com" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
+                    <Link href="/support" style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
                         Contact Support
-                    </a>
+                    </Link>
                 </div>
                 {isSuperAdmin(session?.user?.email) && (
                     <Link href="/organizers" style={{ color: 'var(--text-muted)', textDecoration: 'none', fontSize: '0.9rem' }}>

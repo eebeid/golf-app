@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Trash2, AlertTriangle, Loader2 } from "lucide-react";
@@ -283,9 +284,9 @@ export default function AccountDeletionPage() {
                 >
                     <p>
                         Need help or have questions?{" "}
-                        <a href="mailto:support@blueechostudios.com" style={{ color: "var(--accent)" }}>
+                        <Link href="/support" style={{ color: "var(--accent)" }}>
                             Contact Support
-                        </a>
+                        </Link>
                     </p>
                 </div>
             </div>

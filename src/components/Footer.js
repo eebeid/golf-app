@@ -49,8 +49,8 @@ export default function Footer() {
                         >
                             Terms of Service
                         </Link>
-                        <a
-                            href="mailto:support@blueechostudios.com"
+                        <Link
+                            href="/support"
                             style={{
                                 color: 'var(--text-muted)',
                                 textDecoration: 'none',
@@ -60,7 +60,7 @@ export default function Footer() {
                             onMouseLeave={(e) => e.target.style.color = 'var(--text-muted)'}
                         >
                             Contact
-                        </a>
+                        </Link>
                         <Link
                             href="/versions"
                             style={{
