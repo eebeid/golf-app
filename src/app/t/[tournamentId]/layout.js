@@ -4,6 +4,7 @@ import Footer from '@/components/Footer';
 import FloatingSignIn from '@/components/FloatingSignIn';
 import RealTimeNotifications from '@/components/RealTimeNotifications';
 import AddToHomeScreen from '@/components/AddToHomeScreen';
+import GolfConcierge from '@/components/GolfConcierge';
 import prisma from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -80,6 +81,7 @@ export default async function TournamentLayout({ children, params }) {
             <Footer />
             <FloatingSignIn />
             {tournament && <RealTimeNotifications tournamentId={tournament.id} />}
+            {tournament && <GolfConcierge tournamentId={tournamentId} />}
             <AddToHomeScreen />
         </div>
     );
