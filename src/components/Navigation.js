@@ -633,7 +633,7 @@ export default function Navigation({ tournamentId }) {
                             <button
                                 onClick={() => {
                                     setIsOpen(false);
-                                    signOut();
+                                    signOut({ callbackUrl: "/" });
                                 }}
                                 style={{
                                     color: '#ff6b6b',

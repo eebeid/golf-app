@@ -360,7 +360,7 @@ export default function AdminSettingsPage() {
                     </div>
 
                     <button
-                        onClick={() => signOut()}
+                        onClick={() => signOut({ callbackUrl: "/" })}
                         className="btn-outline"
                         style={{ fontSize: '0.8rem', padding: '6px 10px', whiteSpace: 'nowrap' }}
                     >

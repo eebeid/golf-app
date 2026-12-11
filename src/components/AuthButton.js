@@ -134,7 +134,7 @@ export default function AuthButton() {
                         <button
                             onClick={() => {
                                 setIsOpen(false);
-                                signOut();
+                                signOut({ callbackUrl: "/" });
                             }}
                             style={{
                                 width: "100%",
