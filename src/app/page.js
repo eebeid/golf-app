@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import Link from 'next/link';
 import AuthButton from '@/components/AuthButton';
+import { isSuperAdmin } from "@/lib/admin";
 
 import PricingSection from '@/components/PricingSection';
 
