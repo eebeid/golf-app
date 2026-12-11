@@ -48,7 +48,7 @@ export default function PricingSection({ session, isPro }) {
             originalPrice: '$49/yr value',
             accent: 'var(--accent)',
             highlighted: true,
-            description: 'Free for the first 500 tournament organizers. No credit card required.',
+            description: 'Free for the first 100 tournament organizers. No credit card required.',
             features: [
                 { text: 'Unlimited tournaments & rounds', included: true },
                 { text: 'Unlimited players per event', included: true },
@@ -68,7 +68,7 @@ export default function PricingSection({ session, isPro }) {
             name: 'Standard Tiers',
             badge: 'Planned Tiers',
             price: '$19 / $49',
-            period: 'after 500 organizers',
+            period: 'after 100 organizers',
             accent: '#60a5fa',
             description: 'Our planned pricing once early adopter spots fill up.',
             features: [
@@ -102,7 +102,7 @@ export default function PricingSection({ session, isPro }) {
                     boxShadow: '0 4px 20px rgba(212,175,55,0.2)'
                 }}>
                     <Sparkles size={16} />
-                    <span>FOUNDING ORGANIZER RELEASE • FREE FOR THE FIRST 500 COORDINATORS</span>
+                    <span>FOUNDING ORGANIZER RELEASE • FREE FOR THE FIRST 100 COORDINATORS</span>
                 </div>
 
                 <h2 style={{ fontSize: '2.5rem', color: 'var(--accent)', marginBottom: '1rem', fontFamily: 'var(--font-bodoni), serif' }}>
