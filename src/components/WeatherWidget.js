@@ -26,71 +26,26 @@ const getWeatherDetails = (code, size = 32) => {
     }
 };
 
-const getWindDirection = (deg) => {
-    if (deg === null || deg === undefined || Number.isNaN(deg)) return '';
-    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-    return dirs[Math.round(deg / 45) % 8];
-};
-
 export default function WeatherWidget({
     lat,
     lng,
     address,
     courseName,
+    courseId,
     timezone = 'America/New_York',
     title = 'Tournament Forecast',
     variant = 'card'
 }) {
-    const [coords, setCoords] = useState(lat && lng ? { lat, lng } : null);
     const [current, setCurrent] = useState(null);
     const [forecast, setForecast] = useState(null);
+    const [unavailable, setUnavailable] = useState(false);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
 
     useEffect(() => {
-        if (lat && lng) {
-            setCoords({ lat, lng });
-            return;
-        }
-        const query = (address || courseName || '').trim();
-        if (!query) {
+        if (!lat && !lng && !address && !courseName) {
+            setUnavailable(true);
             setLoading(false);
-            return;
-        }
-
-        let cancelled = false;
-        const resolveCoords = async () => {
-            try {
-                // Extract city/state or name fallback for Open-Meteo geocoding
-                const geoRes = await fetch(
-                    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`
-                );
-                if (geoRes.ok) {
-                    const geoData = await geoRes.json();
-                    if (!cancelled && geoData?.results?.[0]) {
-                        setCoords({
-                            lat: geoData.results[0].latitude,
-                            lng: geoData.results[0].longitude
-                        });
-                        return;
-                    }
-                }
-            } catch {
-                // Ignore geocoding error and fall through
-            }
-            if (!cancelled) {
-                setLoading(false);
-            }
-        };
-
-        resolveCoords();
-        return () => {
-            cancelled = true;
-        };
-    }, [lat, lng, address, courseName]);
-
-    useEffect(() => {
-        if (!coords?.lat || !coords?.lng) {
             return;
         }
 
@@ -98,41 +53,33 @@ export default function WeatherWidget({
         const fetchWeather = async () => {
             setLoading(true);
             setError(null);
+            setUnavailable(false);
             try {
-                const url =
-                    `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lng}` +
-                    `&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m` +
-                    `&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max` +
-                    `&timezone=auto&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+                const params = new URLSearchParams();
+                if (lat != null && lng != null) {
+                    params.set('lat', String(lat));
+                    params.set('lng', String(lng));
+                }
+                if (address) params.set('address', address);
+                if (courseName) params.set('courseName', courseName);
+                if (courseId) params.set('courseId', courseId);
 
-                const res = await fetch(url);
+                const res = await fetch(`/api/weather?${params.toString()}`);
                 if (!res.ok) throw new Error('Failed to fetch weather data');
 
                 const data = await res.json();
                 if (cancelled) return;
 
-                if (data.current) {
-                    setCurrent({
-                        temp: Math.round(data.current.temperature_2m),
-                        feelsLike: Math.round(data.current.apparent_temperature),
-                        humidity: Math.round(data.current.relative_humidity_2m),
-                        code: data.current.weather_code,
-                        windSpeed: Math.round(data.current.wind_speed_10m),
-                        windDir: getWindDirection(data.current.wind_direction_10m)
-                    });
+                if (data.unavailable) {
+                    setUnavailable(true);
+                    return;
                 }
 
-                const dailyData = (data.daily?.time || []).map((time, index) => ({
-                    date: new Date(time + 'T12:00:00'),
-                    maxTemp: Math.round(data.daily.temperature_2m_max[index]),
-                    minTemp: Math.round(data.daily.temperature_2m_min[index]),
-                    code: data.daily.weathercode[index],
-                    precipProb: data.daily.precipitation_probability_max?.[index] ?? null,
-                    windMax: data.daily.wind_speed_10m_max?.[index] != null
-                        ? Math.round(data.daily.wind_speed_10m_max[index])
-                        : null
-                })).slice(0, 5);
-
+                setCurrent(data.current || null);
+                const dailyData = (data.forecast || []).map((day) => ({
+                    ...day,
+                    date: new Date(day.time + 'T12:00:00')
+                }));
                 setForecast(dailyData);
             } catch (err) {
                 console.error("Weather fetch error:", err);
@@ -146,11 +93,7 @@ export default function WeatherWidget({
         return () => {
             cancelled = true;
         };
-    }, [coords?.lat, coords?.lng, timezone]);
-
-    if (!coords?.lat || !coords?.lng) {
-        if (!loading) return null;
-    }
+    }, [lat, lng, address, courseName, courseId, timezone]);
 
     const isEmbedded = variant === 'embedded';
     const containerStyle = isEmbedded
@@ -170,14 +113,38 @@ export default function WeatherWidget({
 
     if (loading) {
         return (
-            <div className={isEmbedded ? '' : 'card'} style={{ ...containerStyle, textAlign: 'center', minHeight: '110px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div className={isEmbedded ? '' : 'card'} style={{ ...containerStyle, textAlign: 'center', minHeight: '96px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <div style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Loading course weather...</div>
             </div>
         );
     }
 
+    if (unavailable) {
+        if (!isEmbedded) return null;
+        return (
+            <div style={containerStyle}>
+                <h3 style={{ color: 'var(--accent)', margin: '0 0 0.4rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.1rem' }}>
+                    <Cloud size={20} /> {title}
+                </h3>
+                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                    Add a course address in Settings to display live weather at this course.
+                </p>
+            </div>
+        );
+    }
+
     if (error || !forecast || forecast.length === 0) {
-        return null;
+        if (!isEmbedded) return null;
+        return (
+            <div style={containerStyle}>
+                <h3 style={{ color: 'var(--accent)', margin: '0 0 0.4rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1.1rem' }}>
+                    <Cloud size={20} /> {title}
+                </h3>
+                <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                    Weather forecast is temporarily unavailable for this course.
+                </p>
+            </div>
+        );
     }
 
     const currentDetails = current ? getWeatherDetails(current.code, 34) : null;

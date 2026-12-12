@@ -149,6 +149,7 @@ export default function CoursesList({ courses, teeTimes = [], timezone = 'Americ
                                         lng={course.lng}
                                         address={course.address}
                                         courseName={course.name}
+                                        courseId={course.id}
                                         timezone={timezone}
                                         title="Course Weather"
                                         variant="embedded"
