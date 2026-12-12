@@ -44,7 +44,7 @@ export async function POST(request) {
             );
         }
 
-        const fromAddress = process.env.EMAIL_FROM || 'support@pinplaced.com';
+        const fromAddress = process.env.EMAIL_FROM || 'support@blueechostudios.com';
         const fullSubject = `[PinPlaced Support - ${category}] ${subject}`;
 
         const html = `
