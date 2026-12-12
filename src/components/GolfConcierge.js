@@ -101,7 +101,7 @@ export default function GolfConcierge({ tournamentId }) {
                     aria-label="Open PinPlaced Golf Concierge"
                     style={{
                         position: 'fixed',
-                        bottom: '20px',
+                        bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
                         left: '20px',
                         zIndex: 999,
                         display: 'inline-flex',
@@ -130,7 +130,7 @@ export default function GolfConcierge({ tournamentId }) {
                     className="glass-panel"
                     style={{
                         position: 'fixed',
-                        bottom: '16px',
+                        bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
                         left: '16px',
                         right: '16px',
                         maxWidth: '420px',

@@ -17,8 +17,8 @@ export default function FloatingSignIn() {
             href="/auth/signin"
             style={{
                 position: "fixed",
-                bottom: "2rem",
-                right: "2rem",
+                bottom: "calc(16px + env(safe-area-inset-bottom, 0px))",
+                right: "20px",
                 zIndex: 1000,
                 display: "flex",
                 alignItems: "center",
