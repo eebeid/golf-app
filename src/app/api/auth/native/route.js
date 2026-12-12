@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { sendAccountCreatedEmail } from '@/lib/email';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 
@@ -43,6 +44,7 @@ export async function POST(request) {
 
         // 1. Find or create User
         let user = await prisma.user.findUnique({ where: { email } });
+        let isNewUser = false;
         if (!user) {
             user = await prisma.user.create({
                 data: {
@@ -52,6 +54,7 @@ export async function POST(request) {
                     isPro: ['edebeid@gmail.com', 'eebeid@blueechostudios.com'].includes(email)
                 }
             });
+            isNewUser = true;
         }
 
         // 2. Ensure Account exists for this provider
@@ -85,6 +88,10 @@ export async function POST(request) {
                 expires
             }
         });
+
+        if (isNewUser) {
+            await sendAccountCreatedEmail({ email: user.email, name: user.name });
+        }
 
         const response = NextResponse.json({ success: true, sessionToken });
         const isProd = process.env.NODE_ENV === 'production' || request.url.startsWith('https://');

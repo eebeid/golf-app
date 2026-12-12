@@ -4,6 +4,7 @@ import AppleProvider from "next-auth/providers/apple"
 import EmailProvider from "next-auth/providers/email"
 import { PrismaAdapter } from "@next-auth/prisma-adapter"
 import prisma from "@/lib/prisma"
+import { sendAccountCreatedEmail } from "@/lib/email"
 
 const useSecureCookies = process.env.NODE_ENV === 'production';
 const cookiePrefix = useSecureCookies ? "__Secure-" : "";
@@ -163,6 +164,11 @@ export const authOptions = {
     },
     pages: {
         signIn: '/auth/signin',
+    },
+    events: {
+        async createUser({ user }) {
+            await sendAccountCreatedEmail({ email: user.email, name: user.name });
+        },
     },
     secret: process.env.NEXTAUTH_SECRET,
     debug: true,

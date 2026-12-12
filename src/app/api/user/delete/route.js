@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/app/api/auth/[...nextauth]/route';
 import prisma from '@/lib/prisma';
 import { isSuperAdmin } from '@/lib/admin';
+import { sendAccountDeletedEmail } from '@/lib/email';
 
 async function revokeAppleToken(account) {
     const token = account?.refresh_token || account?.access_token;
@@ -251,15 +252,23 @@ export async function DELETE(request) {
             await tx.user.delete({ where: { id: userId } });
         });
 
+        const summary = {
+            transferredTournaments: transferredCount,
+            preservedTournaments: preservedCount,
+            deletedTournaments: deletedCount,
+            appleTokenRevoked: appleRevocations.some((r) => r.attempted),
+        };
+
+        await sendAccountDeletedEmail({
+            email: user.email,
+            name: user.name,
+            summary,
+        });
+
         const response = NextResponse.json({
             success: true,
             message: 'Your account and associated personal data have been permanently deleted.',
-            summary: {
-                transferredTournaments: transferredCount,
-                preservedTournaments: preservedCount,
-                deletedTournaments: deletedCount,
-                appleTokenRevoked: appleRevocations.some((r) => r.attempted),
-            },
+            summary,
         });
 
         // Clear NextAuth session cookies so active auth tokens are immediately invalidated
