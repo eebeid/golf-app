@@ -147,7 +147,7 @@ export default function AccountSettingsPage() {
                     Danger Zone
                 </h2>
                 <p style={{ color: "var(--text-muted)", marginBottom: "1.5rem", lineHeight: "1.6" }}>
-                    Once you delete your account, there is no going back. All your tournaments, scores, and data will be permanently removed.
+                    Once you delete your account, your personal profile and sessions are permanently removed. Any shared golf trips you organize can be transferred or preserved for the other participants.
                 </p>
 
                 <Link
