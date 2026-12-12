@@ -237,7 +237,7 @@ export default function Navigation({ tournamentId }) {
                     fontFamily: 'var(--font-bodoni), serif',
                     margin: 0,
                     color: 'var(--accent)',
-                    fontSize: '1.55rem',
+                    fontSize: 'clamp(1.05rem, 4.2vw, 1.55rem)',
                     fontWeight: '600',
                     letterSpacing: '1px',
                     textTransform: 'uppercase'
