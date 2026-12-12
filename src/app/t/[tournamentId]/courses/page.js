@@ -217,7 +217,7 @@ export default async function CoursesPage({ params }) {
             <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
                 <img src="/images/courses-icon.png" alt="Courses" width={150} height={150} style={{ height: '150px', width: 'auto', borderRadius: 'var(--radius)', boxShadow: '0 0 20px rgba(212, 175, 55, 0.3)' }} />
             </div>
-            <CoursesList courses={activeCourses} teeTimes={teeTimes} />
+            <CoursesList courses={activeCourses} teeTimes={teeTimes} timezone={settings?.timezone} />
         </div>
     );
 }

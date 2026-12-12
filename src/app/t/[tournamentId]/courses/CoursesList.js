@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 
 import { Clock, ChevronDown, ChevronUp, ClipboardList, Compass, Calendar, MapPin, Globe, BookOpen, Sparkles, ExternalLink } from 'lucide-react';
+import WeatherWidget from '@/components/WeatherWidget';
 
-export default function CoursesList({ courses, teeTimes = [] }) {
+export default function CoursesList({ courses, teeTimes = [], timezone = 'America/New_York' }) {
     const [expandedCourseId, setExpandedCourseId] = useState(null);
     const { tournamentId } = useParams();
 
@@ -141,6 +142,17 @@ export default function CoursesList({ courses, teeTimes = [] }) {
                                             )}
                                         </div>
                                     )}
+
+                                    {/* Live Course Weather & 5-Day Forecast */}
+                                    <WeatherWidget
+                                        lat={course.lat}
+                                        lng={course.lng}
+                                        address={course.address}
+                                        courseName={course.name}
+                                        timezone={timezone}
+                                        title="Course Weather"
+                                        variant="embedded"
+                                    />
 
                                     {/* Tee Times for this Course */}
                                     {(() => {
