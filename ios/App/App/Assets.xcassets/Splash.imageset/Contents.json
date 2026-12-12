@@ -1,12 +1,12 @@
 {
   "images" : [
     {
-      "filename" : "apple-touch-icon 1.png",
+      "filename" : "pinplaced_logo_white_1x.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "pinplaced_logo_black_trans.png",
+      "filename" : "pinplaced_logo_white_2x.png",
       "idiom" : "universal",
       "scale" : "2x"
     },
