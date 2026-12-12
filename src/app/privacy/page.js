@@ -117,9 +117,11 @@ export default function PrivacyPolicyPage() {
                         You can permanently delete your account and all associated data at any time through your <a href="/account" style={{ color: 'var(--accent)' }}>Account Settings</a>. When you delete your account:
                     </p>
                     <ul style={{ marginLeft: '2rem', marginBottom: '1rem' }}>
-                        <li>Your user profile and authentication data will be permanently removed</li>
-                        <li>All tournaments you created will be deleted</li>
-                        <li>All associated data (scores, players, photos, messages) will be permanently erased</li>
+                        <li>Your user profile, email, and authentication data will be permanently removed</li>
+                        <li>All active sessions are invalidated and Sign in with Apple tokens are revoked</li>
+                        <li>Your chat messages are deleted and personal contact info is scrubbed from player records</li>
+                        <li>Shared group-trip records are preserved for other golfers (you may transfer ownership or leave trips ownerless, or explicitly delete a solo trip)</li>
+                        <li>You will receive a confirmation email once deletion is complete</li>
                         <li>This action is irreversible and cannot be undone</li>
                     </ul>
 

@@ -246,6 +246,19 @@ export default function SignInPage() {
                     First time here? Signing in with Google, Apple, or Email
                     automatically creates your free organizer account.
                 </p>
+                <p
+                    style={{
+                        marginTop: "0.85rem",
+                        fontSize: "0.8rem",
+                        color: "var(--text-muted)",
+                        lineHeight: "1.5",
+                    }}
+                >
+                    By signing in or creating an account, you agree to our{" "}
+                    <a href="/terms" style={{ color: "var(--accent)", textDecoration: "underline" }}>Terms of Service</a>
+                    {" "}and{" "}
+                    <a href="/privacy" style={{ color: "var(--accent)", textDecoration: "underline" }}>Privacy Policy</a>.
+                </p>
             </div>
         </div>
     );
