@@ -4,7 +4,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { User, Mail, Calendar, Trash2, Shield, Loader2 } from "lucide-react";
+import { User, Mail, Calendar, Trash2, Shield, Loader2, ArrowLeft } from "lucide-react";
 
 export default function AccountSettingsPage() {
     const { data: session, status } = useSession();
@@ -24,8 +24,37 @@ export default function AccountSettingsPage() {
         return null;
     }
 
+    const handleBack = () => {
+        if (typeof window !== "undefined" && window.history.length > 1) {
+            router.back();
+        } else {
+            router.push("/");
+        }
+    };
+
     return (
-        <div className="container fade-in" style={{ maxWidth: "800px", margin: "0 auto", padding: "4rem 20px" }}>
+        <div className="container fade-in" style={{ maxWidth: "800px", margin: "0 auto", padding: "2.5rem 20px 4rem" }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem", gap: "1rem", flexWrap: "wrap" }}>
+                <button
+                    type="button"
+                    onClick={handleBack}
+                    className="btn-outline"
+                    style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        padding: "8px 14px",
+                        borderRadius: "8px",
+                        fontSize: "0.9rem",
+                    }}
+                >
+                    <ArrowLeft size={16} />
+                    <span>Back</span>
+                </button>
+                <Link href="/" style={{ fontSize: "0.9rem", color: "var(--text-muted)" }}>
+                    Dashboard
+                </Link>
+            </div>
             <h1 className="section-title" style={{ marginBottom: "2rem" }}>Account Settings</h1>
 
             {/* Profile Information */}
